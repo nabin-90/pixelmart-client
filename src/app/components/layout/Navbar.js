@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/app/components/ui/button";
 import Logo from "@/app/components/layout/Logo";
+import { authClient, useSession } from "@/lib/auth-client";
+import { getRoleDashboardPath } from "@/lib/auth-redirect";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -22,7 +25,28 @@ function isActive(pathname, href) {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const { data: session, isPending } = useSession();
+  const user = session?.user ?? null;
+  const dashboardPath = getRoleDashboardPath(user?.role);
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    setIsOpen(false);
+    const { error } = await authClient.signOut();
+    if (error) {
+      toast.error(error.message || "Could not sign out. Please try again.");
+    } else {
+      toast.success("You have been signed out.");
+      router.replace("/");
+    }
+    router.refresh();
+    setIsSigningOut(false);
+  };
 
   // The mobile menu closes when a link is clicked (see the onClick handlers
   // below) or with the Escape key.
@@ -75,22 +99,55 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* Guest navigation state */}
-        <div className="hidden items-center gap-2 lg:flex">
-          <Button
-            asChild
-            variant="ghost"
-            className="h-10 rounded-full px-5 text-sm font-semibold"
-          >
-            <Link href="/login">Login</Link>
-          </Button>
-          <Button
-            asChild
-            className="h-10 rounded-full px-5 text-sm font-semibold shadow-sm"
-          >
-            <Link href="/register">Register</Link>
-          </Button>
-        </div>
+        {/* Session-aware navigation state. While the session is loading
+            we reserve the space with placeholders so guests never flash
+            before an authenticated user is confirmed (or vice versa). */}
+        {isPending ? (
+          <div aria-hidden="true" className="hidden items-center gap-2 lg:flex">
+            <span className="h-10 w-28 animate-pulse rounded-full bg-ink/10" />
+            <span className="h-10 w-24 animate-pulse rounded-full bg-ink/10" />
+          </div>
+        ) : user ? (
+          <div className="hidden items-center gap-2 lg:flex">
+            <span
+              className="mr-1 hidden max-w-44 truncate text-sm font-semibold text-ink/60 xl:block"
+              title={user.email}
+            >
+              {user.name || user.email}
+            </span>
+            <Button
+              asChild
+              className="h-10 rounded-full px-5 text-sm font-semibold shadow-sm"
+            >
+              <Link href={dashboardPath}>Dashboard</Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+              className="h-10 rounded-full px-5 text-sm font-semibold"
+            >
+              {isSigningOut ? "Signing out…" : "Logout"}
+            </Button>
+          </div>
+        ) : (
+          <div className="hidden items-center gap-2 lg:flex">
+            <Button
+              asChild
+              variant="ghost"
+              className="h-10 rounded-full px-5 text-sm font-semibold"
+            >
+              <Link href="/login">Login</Link>
+            </Button>
+            <Button
+              asChild
+              className="h-10 rounded-full px-5 text-sm font-semibold shadow-sm"
+            >
+              <Link href="/register">Register</Link>
+            </Button>
+          </div>
+        )}
 
         <button
           type="button"
@@ -140,25 +197,71 @@ export default function Navbar() {
               })}
             </ul>
 
-            <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row">
-              <Button
-                asChild
-                variant="outline"
-                className="h-11 flex-1 rounded-full text-sm font-semibold"
+            {isPending ? (
+              <div
+                aria-hidden="true"
+                className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row"
               >
-                <Link href="/login" onClick={() => setIsOpen(false)}>
-                  Login
-                </Link>
-              </Button>
-              <Button
-                asChild
-                className="h-11 flex-1 rounded-full text-sm font-semibold"
-              >
-                <Link href="/register" onClick={() => setIsOpen(false)}>
-                  Register
-                </Link>
-              </Button>
-            </div>
+                <span className="h-11 flex-1 animate-pulse rounded-full bg-ink/10" />
+                <span className="h-11 flex-1 animate-pulse rounded-full bg-ink/10" />
+              </div>
+            ) : user ? (
+              <div className="mt-4 border-t border-border pt-4">
+                <p className="px-1 pb-3 text-sm text-ink/60">
+                  Signed in as{" "}
+                  <span className="font-bold text-ink">
+                    {user.name || user.email}
+                  </span>
+                  {user.role && (
+                    <span className="ml-2 rounded-full bg-lime-pop/60 px-2 py-0.5 text-[11px] font-bold tracking-wide text-ink uppercase">
+                      {user.role}
+                    </span>
+                  )}
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    asChild
+                    className="h-11 flex-1 rounded-full text-sm font-semibold"
+                  >
+                    <Link
+                      href={dashboardPath}
+                      onClick={() => setIsOpen(false)}
+                    >
+                      Dashboard
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSignOut}
+                    disabled={isSigningOut}
+                    className="h-11 flex-1 rounded-full text-sm font-semibold"
+                  >
+                    {isSigningOut ? "Signing out…" : "Logout"}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4 sm:flex-row">
+                <Button
+                  asChild
+                  variant="outline"
+                  className="h-11 flex-1 rounded-full text-sm font-semibold"
+                >
+                  <Link href="/login" onClick={() => setIsOpen(false)}>
+                    Login
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  className="h-11 flex-1 rounded-full text-sm font-semibold"
+                >
+                  <Link href="/register" onClick={() => setIsOpen(false)}>
+                    Register
+                  </Link>
+                </Button>
+              </div>
+            )}
           </nav>
         </div>
       )}

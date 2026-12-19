@@ -1,4 +1,5 @@
 import { Instrument_Serif, Manrope } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -32,6 +33,17 @@ export default function RootLayout({ children }) {
     >
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         {children}
+        <Toaster
+          position="top-center"
+          duration={4000}
+          toastOptions={{
+            style: {
+              background: "#171923",
+              color: "#F6F5F1",
+              border: "1px solid rgba(246, 245, 241, 0.16)",
+            },
+          }}
+        />
       </body>
     </html>
   );
