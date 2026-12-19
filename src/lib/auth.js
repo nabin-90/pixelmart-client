@@ -1,0 +1,88 @@
+import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { betterAuth } from "better-auth";
+import { nextCookies } from "better-auth/next-js";
+import { jwt } from "better-auth/plugins";
+
+import { getMongoClient, getMongoDb } from "@/lib/mongodb";
+
+/**
+ * Server-only Better Auth configuration.
+ * Only import this module from server code (route handlers, server
+ * functions/components) — never from client components.
+ */
+
+export const USER_ROLES = ["buyer", "seller", "admin"];
+export const ACCOUNT_STATUSES = ["active", "blocked"];
+
+function onlyAllowedValues(allowedValues, fieldName) {
+  return (value) => {
+    if (value == null) return value;
+    if (!allowedValues.includes(value)) {
+      throw new Error(`Invalid ${fieldName}`);
+    }
+    return value;
+  };
+}
+
+// Google sign-in is optional: only enable it when both credentials exist.
+const googleClientId = process.env.GOOGLE_CLIENT_ID;
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+const isGoogleConfigured = Boolean(googleClientId && googleClientSecret);
+
+export const auth = betterAuth({
+  appName: "PixelMart",
+  secret: process.env.BETTER_AUTH_SECRET,
+  baseURL: process.env.BETTER_AUTH_URL,
+  database: mongodbAdapter(getMongoDb(), {
+    client: getMongoClient(),
+    // MongoDB Atlas runs as a replica set, which supports
+    // multi-document transactions, so they are enabled explicitly.
+    // (A standalone MongoDB server would require `transaction: false`.)
+    transaction: true,
+  }),
+  emailAndPassword: {
+    enabled: true,
+  },
+  ...(isGoogleConfigured
+    ? {
+        socialProviders: {
+          google: {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+          },
+        },
+      }
+    : {}),
+  user: {
+    additionalFields: {
+      // Server-controlled: clients can never supply `role` on sign-up,
+      // OAuth registration, or profile update (`input: false`). New
+      // users always start as buyers; only server code may change this.
+      role: {
+        type: "string",
+        required: true,
+        defaultValue: "buyer",
+        input: false,
+        returned: true,
+        transform: {
+          input: onlyAllowedValues(USER_ROLES, "role"),
+        },
+      },
+      // Account status is likewise server-controlled (e.g. an admin may
+      // later set it to "blocked"); registration always starts "active".
+      status: {
+        type: "string",
+        required: true,
+        defaultValue: "active",
+        input: false,
+        returned: true,
+        transform: {
+          input: onlyAllowedValues(ACCOUNT_STATUSES, "status"),
+        },
+      },
+    },
+  },
+  // jwt(): issues JWKS-verifiable JWTs for the future Express API.
+  // nextCookies(): lets server actions/RSC set auth cookies (must be last).
+  plugins: [jwt(), nextCookies()],
+});
