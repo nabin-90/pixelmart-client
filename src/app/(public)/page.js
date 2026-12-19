@@ -1,5 +1,9 @@
 import Hero from "@/app/components/home/Hero";
 import ProductCategories from "@/app/components/home/ProductCategories";
+import {
+  FeaturedProducts,
+  TrendingProducts,
+} from "@/app/components/home/ProductShowcase";
 import SellerCta from "@/app/components/home/SellerCta";
 
 export default function HomePage() {
@@ -7,6 +11,8 @@ export default function HomePage() {
     <>
       <Hero />
       <ProductCategories />
+      <FeaturedProducts />
+      <TrendingProducts />
       <SellerCta />
     </>
   );
