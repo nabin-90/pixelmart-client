@@ -108,5 +108,18 @@ export const auth = betterAuth({
   },
   // jwt(): issues JWKS-verifiable JWTs for the future Express API.
   // nextCookies(): lets server actions/RSC set auth cookies (must be last).
-  plugins: [jwt(), nextCookies()],
+  plugins: [
+    jwt({
+      jwt: {
+        // Minimal JWT payload for the Express API: identity claims
+        // only. No email, image, password, or other user fields. The
+        // subject remains the default (authenticated user's ID).
+        definePayload: ({ user }) => ({
+          id: user.id,
+          role: user.role,
+        }),
+      },
+    }),
+    nextCookies(),
+  ],
 });
