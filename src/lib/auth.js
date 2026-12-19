@@ -1,4 +1,5 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
@@ -42,6 +43,8 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    minPasswordLength: 6,
+    maxPasswordLength: 128,
   },
   ...(isGoogleConfigured
     ? {
@@ -81,6 +84,27 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+  hooks: {
+    // Server-side password complexity (length is enforced by
+    // emailAndPassword above): sign-up passwords must contain at least
+    // one uppercase and one lowercase letter. This runs on the server
+    // for every sign-up request, regardless of client validation.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") {
+        return;
+      }
+      const password = ctx.body?.password;
+      if (
+        typeof password === "string" &&
+        (!/[A-Z]/.test(password) || !/[a-z]/.test(password))
+      ) {
+        throw new APIError("BAD_REQUEST", {
+          message:
+            "Password must contain at least one uppercase letter and one lowercase letter.",
+        });
+      }
+    }),
   },
   // jwt(): issues JWKS-verifiable JWTs for the future Express API.
   // nextCookies(): lets server actions/RSC set auth cookies (must be last).
