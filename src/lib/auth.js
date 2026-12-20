@@ -83,6 +83,66 @@ export const auth = betterAuth({
           input: onlyAllowedValues(ACCOUNT_STATUSES, "status"),
         },
       },
+      // Optional, user-editable profile fields (Phase 6D). Clients may
+      // supply these on sign-up and change them later via
+      // authClient.updateUser (`input: true`, the default). They are
+      // optional and have no default, so existing accounts simply have
+      // no value until the user sets one — the MongoDB adapter stores
+      // them sparsely on the user document. Length/format rules are
+      // enforced by the profile form and re-checked on the server by
+      // the transform inputs below.
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: true,
+        transform: {
+          input: (value) => {
+            if (value == null) return value;
+            if (typeof value !== "string") {
+              throw new APIError("BAD_REQUEST", {
+                message: "Phone must be a valid phone number.",
+              });
+            }
+            const trimmed = value.trim();
+            if (trimmed === "") return null;
+            if (
+              trimmed.length < 7 ||
+              trimmed.length > 20 ||
+              !/^[+()\-.\s\d]+$/.test(trimmed)
+            ) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Phone must be a valid phone number.",
+              });
+            }
+            return trimmed;
+          },
+        },
+      },
+      bio: {
+        type: "string",
+        required: false,
+        input: true,
+        returned: true,
+        transform: {
+          input: (value) => {
+            if (value == null) return value;
+            if (typeof value !== "string") {
+              throw new APIError("BAD_REQUEST", {
+                message: "Bio must be at most 500 characters.",
+              });
+            }
+            const trimmed = value.trim();
+            if (trimmed === "") return null;
+            if (trimmed.length > 500) {
+              throw new APIError("BAD_REQUEST", {
+                message: "Bio must be at most 500 characters.",
+              });
+            }
+            return trimmed;
+          },
+        },
+      },
     },
   },
   hooks: {
