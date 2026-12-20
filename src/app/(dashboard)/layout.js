@@ -147,6 +147,29 @@ export default function DashboardLayout({ children }) {
     );
   }
 
+  if (user.status === "blocked") {
+    return (
+      <StateCard
+        icon={ShieldAlert}
+        title="Account blocked"
+        description="This account has been blocked by an administrator. Dashboard access and profile updates are disabled while blocked — you can still sign out safely below."
+      >
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleSignOut}
+          disabled={isSigningOut}
+          className="h-11 rounded-full px-6 font-semibold"
+        >
+          {isSigningOut ? "Signing out…" : "Logout"}
+        </Button>
+        <Button asChild className="h-11 rounded-full px-6 font-bold">
+          <Link href="/">Go home</Link>
+        </Button>
+      </StateCard>
+    );
+  }
+
   if (requiredRole && user.role !== requiredRole) {
     return (
       <StateCard

@@ -1,5 +1,9 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+} from "better-auth/api";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
@@ -150,18 +154,58 @@ export const auth = betterAuth({
     // emailAndPassword above): sign-up passwords must contain at least
     // one uppercase and one lowercase letter. This runs on the server
     // for every sign-up request, regardless of client validation.
+    //
+    // Blocked-account protection (Phase 7): before-hooks run before
+    // the endpoint handler (and its session middleware), so the
+    // session is resolved here with getAuthoritativeSessionFromCtx,
+    // which re-reads the database session for stateful deployments
+    // instead of trusting the cookie cache. That makes blocking
+    // effective immediately: a blocked user cannot update their
+    // profile, change credentials, link/unlink accounts, or mint API
+    // tokens. Sign-out and get-session are deliberately NOT in the
+    // protected set, so a blocked user can always clear their own
+    // session; sign-in is likewise untouched. Unauthenticated calls
+    // resolve to no session and remain governed by the endpoints'
+    // own 401 handling.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/sign-up/email") {
+      if (ctx.path === "/sign-up/email") {
+        const password = ctx.body?.password;
+        if (
+          typeof password === "string" &&
+          (!/[A-Z]/.test(password) || !/[a-z]/.test(password))
+        ) {
+          throw new APIError("BAD_REQUEST", {
+            message:
+              "Password must contain at least one uppercase letter and one lowercase letter.",
+          });
+        }
         return;
       }
-      const password = ctx.body?.password;
-      if (
-        typeof password === "string" &&
-        (!/[A-Z]/.test(password) || !/[a-z]/.test(password))
-      ) {
-        throw new APIError("BAD_REQUEST", {
+
+      const BLOCKED_PROTECTED_PATHS = new Set([
+        "/update-user",
+        "/change-email",
+        "/change-password",
+        "/update-session",
+        "/link-social",
+        "/unlink-account",
+        "/get-access-token",
+        "/token",
+      ]);
+      if (!BLOCKED_PROTECTED_PATHS.has(ctx.path)) {
+        return;
+      }
+
+      let session = null;
+      try {
+        session = await getAuthoritativeSessionFromCtx(ctx);
+      } catch {
+        session = null;
+      }
+      if (session?.user?.status === "blocked") {
+        throw new APIError("FORBIDDEN", {
           message:
-            "Password must contain at least one uppercase letter and one lowercase letter.",
+            "Your account has been blocked. You cannot perform this action while blocked.",
         });
       }
     }),
