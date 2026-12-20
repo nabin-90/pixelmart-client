@@ -27,6 +27,7 @@ const DASHBOARD_NAVIGATION = {
       label: "Product Management",
       href: "/dashboard/admin/products",
     },
+    { id: "users", label: "Users", href: "/dashboard/admin/users" },
     { id: "profile", label: "Profile", href: "/dashboard/admin/profile" },
   ],
 };

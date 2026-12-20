@@ -7,6 +7,7 @@ import {
   PackagePlus,
   ShieldCheck,
   UserRound,
+  Users,
 } from "lucide-react";
 
 import { getActiveNavHref } from "@/lib/dashboard-navigation";
@@ -17,6 +18,7 @@ const NAV_ICONS = {
   profile: UserRound,
   products: Package,
   "add-product": PackagePlus,
+  users: Users,
 };
 
 function navIconFor(item) {
