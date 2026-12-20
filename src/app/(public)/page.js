@@ -6,6 +6,8 @@ import {
   TrendingProducts,
 } from "@/app/components/home/ProductShowcase";
 import SellerCta from "@/app/components/home/SellerCta";
+import WhyChoosePixelMart from "@/app/components/home/WhyChoosePixelMart";
+import FeaturedCreators from "@/app/components/home/FeaturedCreators";
 
 export default function HomePage() {
   return (
@@ -14,7 +16,9 @@ export default function HomePage() {
       <ProductCategories />
       <FeaturedProducts />
       <TrendingProducts />
+      <FeaturedCreators />
       <HowItWorks />
+      <WhyChoosePixelMart />
       <SellerCta />
     </>
   );
