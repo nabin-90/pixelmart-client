@@ -1,4 +1,5 @@
 import Hero from "@/app/components/home/Hero";
+import HowItWorks from "@/app/components/home/HowItWorks";
 import ProductCategories from "@/app/components/home/ProductCategories";
 import {
   FeaturedProducts,
@@ -13,6 +14,7 @@ export default function HomePage() {
       <ProductCategories />
       <FeaturedProducts />
       <TrendingProducts />
+      <HowItWorks />
       <SellerCta />
     </>
   );

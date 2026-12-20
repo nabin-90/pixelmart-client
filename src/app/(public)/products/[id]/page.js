@@ -220,7 +220,18 @@ function ProductDetailsContent({ id }) {
               >
                 {sellerInitial}
               </span>
-              by <span className="font-bold text-ink">{product.sellerName}</span>
+              by{" "}
+              {product.sellerId ? (
+                <Link
+                  href={`/sellers/${product.sellerId}`}
+                  aria-label={`View seller profile for ${product.sellerName}`}
+                  className="rounded font-bold text-ink underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                >
+                  {product.sellerName}
+                </Link>
+              ) : (
+                <span className="font-bold text-ink">{product.sellerName}</span>
+              )}
             </span>
             {product.averageRating > 0 ? (
               <StarsRating rating={product.averageRating} />
