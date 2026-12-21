@@ -17,6 +17,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import AddToCartButton from "@/app/components/products/AddToCartButton";
 import EmptyState from "@/app/components/products/EmptyState";
 import { Button } from "@/app/components/ui/button";
 import { apiGet } from "@/lib/api-client";
@@ -287,6 +288,7 @@ function ProductDetailsContent({ id }) {
             <p className="mt-2 text-sm text-ink/55">
               {product.shortDescription}
             </p>
+            <AddToCartButton productId={product.id} productName={product.name} />
           </div>
 
           <dl className="mt-6 grid grid-cols-2 gap-3">

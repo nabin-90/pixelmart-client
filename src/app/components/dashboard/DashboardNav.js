@@ -6,7 +6,9 @@ import {
   LayoutDashboard,
   Package,
   PackagePlus,
+  Receipt,
   ShieldCheck,
+  ShoppingCart,
   UserRound,
   Users,
 } from "lucide-react";
@@ -22,6 +24,8 @@ const NAV_ICONS = {
   users: Users,
   "seller-application": ClipboardList,
   "seller-applications": ClipboardList,
+  cart: ShoppingCart,
+  orders: Receipt,
 };
 
 function navIconFor(item) {

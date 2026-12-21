@@ -5,7 +5,9 @@ import {
   ClipboardList,
   Compass,
   Info,
+  Receipt,
   ShoppingBag,
+  ShoppingCart,
   Star,
   UserRound,
 } from "lucide-react";
@@ -35,12 +37,24 @@ export default function BuyerOverviewPage() {
         description="Your buyer home on PixelMart — jump back into the marketplace or manage your account details."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <ShortcutCard
           icon={Compass}
           title="Explore Products"
           description="Browse approved templates, UI kits, code, graphics and ebooks from independent creators."
           href="/products"
+        />
+        <ShortcutCard
+          icon={ShoppingCart}
+          title="Your Cart"
+          description="Review the products you have saved, with live prices and availability from the server."
+          href="/dashboard/buyer/cart"
+        />
+        <ShortcutCard
+          icon={Receipt}
+          title="Your Orders"
+          description="See orders you have placed, with itemized snapshot prices and payment status."
+          href="/dashboard/buyer/orders"
         />
         <ShortcutCard
           icon={ClipboardList}
@@ -59,14 +73,21 @@ export default function BuyerOverviewPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <InfoPanel icon={ShoppingBag} title="Purchases">
           <p>
-            <strong>You don&apos;t have any purchases recorded yet.</strong>{" "}
-            Buying isn&apos;t enabled on PixelMart today — payment and secure
-            downloads arrive in a later phase. Once checkout is available,
-            your purchases will be listed here.
+            <strong>
+              Add products to your cart and place orders from there.
+            </strong>{" "}
+            Orders you place appear in{" "}
+            <Link
+              href="/dashboard/buyer/orders"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              Your Orders
+            </Link>{" "}
+            with snapshot prices. Payment isn&apos;t available yet, so orders
+            stay awaiting payment and nothing is delivered today.
           </p>
           <p>
-            Until then, you can browse approved listings and preview imagery
-            in the{" "}
+            You can also browse approved listings and preview imagery in the{" "}
             <Link
               href="/products"
               className="font-semibold text-primary underline-offset-4 hover:underline"
