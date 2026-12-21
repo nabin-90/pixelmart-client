@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ClipboardList,
   LayoutDashboard,
   Package,
   PackagePlus,
@@ -19,6 +20,7 @@ const NAV_ICONS = {
   products: Package,
   "add-product": PackagePlus,
   users: Users,
+  "seller-application": ClipboardList,
 };
 
 function navIconFor(item) {

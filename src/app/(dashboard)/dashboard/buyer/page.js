@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  ClipboardList,
   Compass,
   Info,
   ShoppingBag,
@@ -34,12 +35,18 @@ export default function BuyerOverviewPage() {
         description="Your buyer home on PixelMart — jump back into the marketplace or manage your account details."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <ShortcutCard
           icon={Compass}
           title="Explore Products"
           description="Browse approved templates, UI kits, code, graphics and ebooks from independent creators."
           href="/products"
+        />
+        <ShortcutCard
+          icon={ClipboardList}
+          title="Become a Seller"
+          description="Submit a seller application for admin review. Approval promotes your account so you can start publishing products."
+          href="/dashboard/buyer/seller-application"
         />
         <ShortcutCard
           icon={UserRound}

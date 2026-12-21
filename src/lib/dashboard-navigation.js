@@ -8,6 +8,11 @@
 const DASHBOARD_NAVIGATION = {
   buyer: [
     { id: "overview", label: "Overview", href: "/dashboard/buyer" },
+    {
+      id: "seller-application",
+      label: "Seller Application",
+      href: "/dashboard/buyer/seller-application",
+    },
     { id: "profile", label: "Profile", href: "/dashboard/buyer/profile" },
   ],
   seller: [

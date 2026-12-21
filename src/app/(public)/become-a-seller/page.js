@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { ArrowRight, Palette } from "lucide-react";
 
+import SellerApplicationCta from "@/app/components/home/SellerApplicationCta";
 import { Button } from "@/app/components/ui/button";
 
 export const metadata = {
@@ -30,15 +31,22 @@ export default function BecomeSellerPage() {
         </h1>
 
         <p className="mx-auto mt-6 max-w-xl text-base leading-8 text-ink/65 sm:text-lg">
-          PixelMart is preparing its creator onboarding experience.
-          Seller applications are not available yet, but you can
-          already explore the digital products and marketplace.
+          Selling on PixelMart starts with a short application from your
+          buyer account. An administrator reviews it — once approved, your
+          account becomes a seller account and you can publish products for
+          review from your seller dashboard. If an application isn&apos;t
+          approved, you&apos;ll see the reason and can apply again.
         </p>
 
-        <div className="mt-9 flex flex-wrap justify-center gap-3">
+        <div className="mt-9">
+          <SellerApplicationCta />
+        </div>
+
+        <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Button
             asChild
-            className="h-12 rounded-full px-7 font-bold"
+            variant="outline"
+            className="h-12 rounded-full bg-white px-7 font-semibold"
           >
             <Link href="/products">
               Explore Products
@@ -48,8 +56,8 @@ export default function BecomeSellerPage() {
 
           <Button
             asChild
-            variant="outline"
-            className="h-12 rounded-full bg-white px-7 font-semibold"
+            variant="ghost"
+            className="h-12 rounded-full px-7 font-semibold"
           >
             <Link href="/about">About PixelMart</Link>
           </Button>
