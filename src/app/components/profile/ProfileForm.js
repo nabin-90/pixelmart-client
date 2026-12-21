@@ -9,16 +9,19 @@ import { isHttpUrl } from "@/app/components/dashboard/UserAvatar";
 import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import {
+  PHONE_MAX_LENGTH,
+  PHONE_MIN_LENGTH,
+  getPhoneValidationErrorCode,
+} from "@/lib/phone-validation.mjs";
 
 export const PROFILE_LIMITS = {
   nameMinLength: 2,
   nameMaxLength: 80,
-  phoneMinLength: 7,
-  phoneMaxLength: 20,
+  phoneMinLength: PHONE_MIN_LENGTH,
+  phoneMaxLength: PHONE_MAX_LENGTH,
   bioMaxLength: 500,
 };
-
-const PHONE_PATTERN = /^[+()\-.\s\d]+$/;
 
 /**
  * Validate editable profile values. Returns a map of field errors;
@@ -47,14 +50,14 @@ export function validateProfileValues({ name, image, phone, bio }) {
   }
 
   if (trimmedPhone) {
-    if (
-      trimmedPhone.length < PROFILE_LIMITS.phoneMinLength ||
-      trimmedPhone.length > PROFILE_LIMITS.phoneMaxLength
-    ) {
+    const phoneErrorCode = getPhoneValidationErrorCode(trimmedPhone);
+    if (phoneErrorCode === "length") {
       errors.phone = `Phone must be between ${PROFILE_LIMITS.phoneMinLength} and ${PROFILE_LIMITS.phoneMaxLength} characters.`;
-    } else if (!PHONE_PATTERN.test(trimmedPhone)) {
+    } else if (phoneErrorCode === "characters") {
       errors.phone =
         "Phone may only contain digits, spaces and + - ( ) . characters.";
+    } else if (phoneErrorCode === "digits") {
+      errors.phone = "Phone must contain at least 7 digits.";
     }
   }
 
@@ -151,19 +154,35 @@ export default function ProfileForm({ user, refetch }) {
         return;
       }
 
-      // Refresh the displayed session, then sync the form with the
-      // server-confirmed values (which is exactly what a reload shows).
-      if (refetch) await refetch();
-      const { data: sessionData } = await authClient.getSession();
-      const freshUser = sessionData?.user;
-      if (freshUser) {
-        setName(freshUser.name || "");
-        setImage(freshUser.image || "");
-        setPhone(freshUser.phone || "");
-        setBio(freshUser.bio || "");
+      // The update already succeeded on the server at this point. Try
+      // to refresh the displayed session and sync the form with the
+      // server-confirmed values (which is exactly what a reload
+      // shows); if that refresh fails, keep the values the user just
+      // saved in the form and say so — never report a false failure.
+      let refreshed = false;
+      try {
+        if (refetch) await refetch();
+        const { data: sessionData, error: sessionError } =
+          await authClient.getSession();
+        const freshUser = sessionData?.user;
+        if (!sessionError && freshUser) {
+          setName(freshUser.name || "");
+          setImage(freshUser.image || "");
+          setPhone(freshUser.phone || "");
+          setBio(freshUser.bio || "");
+          refreshed = true;
+        }
+      } catch {
+        refreshed = false;
       }
 
-      toast.success("Profile updated.");
+      if (refreshed) {
+        toast.success("Profile updated.");
+      } else {
+        toast.success(
+          "Profile updated. Refresh the page to see the latest details."
+        );
+      }
     } catch {
       const message = "Something went wrong. Please try again.";
       setFormError(message);

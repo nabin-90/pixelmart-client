@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Info, TriangleAlert } from "lucide-react";
+import { Info, RotateCcw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import ProductForm from "@/app/components/products/ProductForm";
@@ -11,8 +11,11 @@ import { apiGet, apiPost } from "@/lib/api-client";
 
 export default function AddProductPage() {
   const router = useRouter();
-  const [categories, setCategories] = useState([]);
-  const [categoriesError, setCategoriesError] = useState("");
+  const [categoriesState, setCategoriesState] = useState({
+    status: "loading",
+    categories: [],
+    error: "",
+  });
   const [retryNonce, setRetryNonce] = useState(0);
 
   useEffect(() => {
@@ -21,13 +24,20 @@ export default function AddProductPage() {
     apiGet("/categories", { signal: controller.signal })
       .then((data) => {
         if (!cancelled) {
-          setCategories(Array.isArray(data) ? data : []);
-          setCategoriesError("");
+          setCategoriesState({
+            status: "ready",
+            categories: Array.isArray(data) ? data : [],
+            error: "",
+          });
         }
       })
       .catch((err) => {
         if (!cancelled && err?.name !== "AbortError") {
-          setCategoriesError(err?.message || "Could not load categories.");
+          setCategoriesState({
+            status: "error",
+            categories: [],
+            error: err?.message || "Could not load categories.",
+          });
         }
       });
     return () => {
@@ -35,6 +45,11 @@ export default function AddProductPage() {
       controller.abort();
     };
   }, [retryNonce]);
+
+  const retryCategories = () => {
+    setCategoriesState((prev) => ({ ...prev, status: "loading", error: "" }));
+    setRetryNonce((n) => n + 1);
+  };
 
   const handleCreate = async (payload) => {
     await apiPost("/seller/products", payload, { auth: true });
@@ -61,32 +76,67 @@ export default function AddProductPage() {
           </p>
         </div>
 
-        {categoriesError && (
+        {categoriesState.status === "loading" ? (
+          <div
+            aria-busy="true"
+            aria-label="Loading categories"
+            className="mt-8 animate-pulse rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7"
+          >
+            <div className="h-5 w-40 rounded-md bg-ink/10" />
+            <div className="mt-5 h-12 rounded-xl bg-ink/10" />
+            <div className="mt-5 h-12 rounded-xl bg-ink/10" />
+            <div className="mt-5 h-12 w-52 rounded-full bg-ink/10" />
+            <span className="sr-only">Loading categories…</span>
+          </div>
+        ) : categoriesState.status === "error" ? (
           <div
             role="alert"
-            className="mt-5 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
+            className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
           >
             <TriangleAlert className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
-            <span>Categories failed to load: {categoriesError}</span>
+            <span className="flex-1">
+              Categories failed to load: {categoriesState.error}
+            </span>
             <Button
               type="button"
               variant="outline"
-              onClick={() => setRetryNonce((n) => n + 1)}
+              onClick={retryCategories}
               className="h-9 rounded-full px-4 text-xs font-bold"
             >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
             </Button>
           </div>
+        ) : categoriesState.categories.length === 0 ? (
+          <div
+            role="alert"
+            className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-ink/10 bg-white px-4 py-3 text-sm font-medium text-ink/65 shadow-sm"
+          >
+            <TriangleAlert className="h-4.5 w-4.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex-1">
+              No categories are available yet, so products cannot be submitted.
+              Please try again later.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={retryCategories}
+              className="h-9 rounded-full px-4 text-xs font-bold"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
+            <ProductForm
+              categories={categoriesState.categories}
+              submitLabel="Submit for Review"
+              submittingLabel="Submitting…"
+              onSubmit={handleCreate}
+            />
+          </div>
         )}
-
-        <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
-          <ProductForm
-            categories={categories}
-            submitLabel="Submit for Review"
-            submittingLabel="Submitting…"
-            onSubmit={handleCreate}
-          />
-        </div>
       </div>
     </section>
   );

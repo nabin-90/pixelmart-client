@@ -9,6 +9,7 @@ import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 
 import { getMongoClient, getMongoDb } from "@/lib/mongodb";
+import { getPhoneValidationErrorCode } from "@/lib/phone-validation.mjs";
 
 /**
  * Server-only Better Auth configuration.
@@ -110,11 +111,9 @@ export const auth = betterAuth({
             }
             const trimmed = value.trim();
             if (trimmed === "") return null;
-            if (
-              trimmed.length < 7 ||
-              trimmed.length > 20 ||
-              !/^[+()\-.\s\d]+$/.test(trimmed)
-            ) {
+            // Shared with the client profile form: length, allowed
+            // characters, and a minimum of 7 actual digits.
+            if (getPhoneValidationErrorCode(trimmed)) {
               throw new APIError("BAD_REQUEST", {
                 message: "Phone must be a valid phone number.",
               });

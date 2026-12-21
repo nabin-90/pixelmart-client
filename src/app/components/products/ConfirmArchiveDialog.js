@@ -21,10 +21,11 @@ export default function ConfirmArchiveDialog({
       if (event.key === "Escape" && !isPending) onCancel();
     };
     document.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [open, isPending, onCancel]);
 

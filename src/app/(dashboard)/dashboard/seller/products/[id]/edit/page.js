@@ -34,35 +34,48 @@ export default function EditProductPage() {
   const id = typeof params?.id === "string" ? params.id : "";
   const router = useRouter();
 
-  const [retryNonce, setRetryNonce] = useState(0);
-  const [result, setResult] = useState({ key: null, product: null, categories: [], error: null });
-  const requestKey = `${id}#${retryNonce}`;
-  const isCurrent = result.key === requestKey;
+  // Product and categories load independently: a category failure
+  // must not discard a successfully loaded product, and vice versa.
+  // Each fetch keeps its own AbortController/cancellation cleanup.
+  const [productRetryNonce, setProductRetryNonce] = useState(0);
+  const [productResult, setProductResult] = useState({
+    key: null,
+    product: null,
+    error: null,
+  });
+  const productRequestKey = `${id}#${productRetryNonce}`;
+  const isProductCurrent = productResult.key === productRequestKey;
+
+  const [categoriesRetryNonce, setCategoriesRetryNonce] = useState(0);
+  const [categoriesResult, setCategoriesResult] = useState({
+    key: null,
+    categories: [],
+    error: "",
+  });
+  const categoriesRequestKey = `categories#${categoriesRetryNonce}`;
+  const isCategoriesCurrent = categoriesResult.key === categoriesRequestKey;
 
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    Promise.all([
-      apiGet(`/seller/products/${encodeURIComponent(id)}`, { auth: true, signal: controller.signal }),
-      apiGet("/categories", { signal: controller.signal }),
-    ])
-      .then(([product, categories]) => {
+    apiGet(`/seller/products/${encodeURIComponent(id)}`, {
+      auth: true,
+      signal: controller.signal,
+    })
+      .then((product) => {
         if (!cancelled) {
-          setResult({
-            key: requestKey,
-            product,
-            categories: Array.isArray(categories) ? categories : [],
-            error: null,
-          });
+          setProductResult({ key: productRequestKey, product, error: null });
         }
       })
       .catch((err) => {
         if (!cancelled && err?.name !== "AbortError") {
-          setResult({
-            key: requestKey,
+          setProductResult({
+            key: productRequestKey,
             product: null,
-            categories: [],
-            error: { status: err?.status ?? 0, message: err?.message || "Could not load this product." },
+            error: {
+              status: err?.status ?? 0,
+              message: err?.message || "Could not load this product.",
+            },
           });
         }
       });
@@ -70,7 +83,35 @@ export default function EditProductPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [id, requestKey]);
+  }, [id, productRequestKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let cancelled = false;
+    apiGet("/categories", { signal: controller.signal })
+      .then((data) => {
+        if (!cancelled) {
+          setCategoriesResult({
+            key: categoriesRequestKey,
+            categories: Array.isArray(data) ? data : [],
+            error: "",
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && err?.name !== "AbortError") {
+          setCategoriesResult({
+            key: categoriesRequestKey,
+            categories: [],
+            error: err?.message || "Could not load categories.",
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [categoriesRequestKey]);
 
   const handleUpdate = async (payload) => {
     await apiPatch(`/seller/products/${encodeURIComponent(id)}`, payload, { auth: true });
@@ -79,7 +120,7 @@ export default function EditProductPage() {
     router.refresh();
   };
 
-  if (!isCurrent) {
+  if (!isProductCurrent) {
     return (
       <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8" aria-busy="true">
         <div className="max-w-3xl animate-pulse space-y-4">
@@ -94,8 +135,9 @@ export default function EditProductPage() {
     );
   }
 
-  if (result.error) {
-    const isNotFound = result.error.status === 404 || result.error.status === 400;
+  if (productResult.error) {
+    const isNotFound =
+      productResult.error.status === 404 || productResult.error.status === 400;
     return (
       <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="rounded-2xl border border-ink/10 bg-white">
@@ -113,9 +155,9 @@ export default function EditProductPage() {
             <EmptyState
               icon={TriangleAlert}
               title="Couldn't load this product"
-              description={result.error.message}
+              description={productResult.error.message}
             >
-              <Button type="button" onClick={() => setRetryNonce((n) => n + 1)} className="h-11 rounded-full px-6 font-bold">
+              <Button type="button" onClick={() => setProductRetryNonce((n) => n + 1)} className="h-11 rounded-full px-6 font-bold">
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
                 Try again
               </Button>
@@ -126,7 +168,7 @@ export default function EditProductPage() {
     );
   }
 
-  const product = result.product;
+  const product = productResult.product;
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -164,16 +206,69 @@ export default function EditProductPage() {
           </p>
         </div>
 
-        <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
-          <ProductForm
-            key={product.id}
-            categories={result.categories}
-            initialValues={toFormValues(product)}
-            submitLabel="Save Changes"
-            submittingLabel="Saving…"
-            onSubmit={handleUpdate}
-          />
-        </div>
+        {!isCategoriesCurrent ? (
+          <div
+            aria-busy="true"
+            aria-label="Loading categories"
+            className="mt-8 animate-pulse rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7"
+          >
+            <div className="h-5 w-40 rounded-md bg-ink/10" />
+            <div className="mt-5 h-12 rounded-xl bg-ink/10" />
+            <div className="mt-5 h-12 rounded-xl bg-ink/10" />
+            <span className="sr-only">Loading categories…</span>
+          </div>
+        ) : categoriesResult.error ? (
+          <div
+            role="alert"
+            className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
+          >
+            <TriangleAlert className="h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+            <span className="flex-1">
+              Categories failed to load: {categoriesResult.error} Your product
+              details are preserved — retry categories to edit.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCategoriesRetryNonce((n) => n + 1)}
+              className="h-9 rounded-full px-4 text-xs font-bold"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry categories
+            </Button>
+          </div>
+        ) : categoriesResult.categories.length === 0 ? (
+          <div
+            role="alert"
+            className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-ink/10 bg-white px-4 py-3 text-sm font-medium text-ink/65 shadow-sm"
+          >
+            <TriangleAlert className="h-4.5 w-4.5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="flex-1">
+              No categories are available yet, so this product cannot be
+              edited right now.
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCategoriesRetryNonce((n) => n + 1)}
+              className="h-9 rounded-full px-4 text-xs font-bold"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry categories
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
+            <ProductForm
+              key={product.id}
+              categories={categoriesResult.categories}
+              initialValues={toFormValues(product)}
+              submitLabel="Save Changes"
+              submittingLabel="Saving…"
+              onSubmit={handleUpdate}
+            />
+          </div>
+        )}
       </div>
     </section>
   );

@@ -127,15 +127,19 @@ export default function ProductForm({
     const regular = Number(values.regularPrice);
     if (values.regularPrice === "" || Number.isNaN(regular))
       nextErrors.regularPrice = "Regular price is required.";
+    else if (!Number.isFinite(regular))
+      nextErrors.regularPrice = "Regular price must be a valid number.";
     else if (regular <= 0)
       nextErrors.regularPrice = "Regular price must be greater than 0.";
 
     const discountRaw = String(values.discountPrice).trim();
     if (discountRaw !== "") {
       const discount = Number(discountRaw);
-      if (Number.isNaN(discount) || discount < 0)
+      if (Number.isNaN(discount) || !Number.isFinite(discount))
+        nextErrors.discountPrice = "Discount price must be a valid number.";
+      else if (discount < 0)
         nextErrors.discountPrice = "Discount price must be at least 0.";
-      else if (!Number.isNaN(regular) && discount >= regular)
+      else if (Number.isFinite(regular) && discount >= regular)
         nextErrors.discountPrice = "Discount price must be less than the regular price.";
     }
 
