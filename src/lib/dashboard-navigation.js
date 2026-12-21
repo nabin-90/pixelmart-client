@@ -33,6 +33,11 @@ const DASHBOARD_NAVIGATION = {
       href: "/dashboard/admin/products",
     },
     { id: "users", label: "Users", href: "/dashboard/admin/users" },
+    {
+      id: "seller-applications",
+      label: "Seller Applications",
+      href: "/dashboard/admin/seller-applications",
+    },
     { id: "profile", label: "Profile", href: "/dashboard/admin/profile" },
   ],
 };

@@ -21,6 +21,7 @@ const NAV_ICONS = {
   "add-product": PackagePlus,
   users: Users,
   "seller-application": ClipboardList,
+  "seller-applications": ClipboardList,
 };
 
 function navIconFor(item) {
