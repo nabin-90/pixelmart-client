@@ -37,15 +37,20 @@ export default function Navbar() {
     if (isSigningOut) return;
     setIsSigningOut(true);
     setIsOpen(false);
-    const { error } = await authClient.signOut();
-    if (error) {
-      toast.error(error.message || "Could not sign out. Please try again.");
-    } else {
-      toast.success("You have been signed out.");
-      router.replace("/");
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        toast.error(error.message || "Could not sign out. Please try again.");
+      } else {
+        toast.success("You have been signed out.");
+        router.replace("/");
+      }
+    } catch {
+      toast.error("Could not sign out. Please try again.");
+    } finally {
+      router.refresh();
+      setIsSigningOut(false);
     }
-    router.refresh();
-    setIsSigningOut(false);
   };
 
   // The mobile menu closes when a link is clicked (see the onClick handlers
