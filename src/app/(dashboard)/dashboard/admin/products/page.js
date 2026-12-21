@@ -35,7 +35,8 @@ export default function AdminProductsPage() {
 
   const requestKey = `${statusFilter}#${nonce}`;
   const isCurrent = result.key === requestKey;
-  const isInitialLoading = !isCurrent && result.products === null && !result.error;
+  const isInitialLoading =
+    !isCurrent && result.products === null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,14 +69,18 @@ export default function AdminProductsPage() {
   const refresh = () => setNonce((n) => n + 1);
 
   const runAction = async (product, action, successMessage) => {
-    if (actingId) return;
+    if (actingId) return false;
+
     setActingId(product.id);
+
     try {
       await action();
       toast.success(successMessage);
       refresh();
+      return true;
     } catch (err) {
       toast.error(err?.message || "Action failed. Please try again.");
+      return false;
     } finally {
       setActingId(null);
     }
@@ -90,12 +95,21 @@ export default function AdminProductsPage() {
 
   const handleArchive = async () => {
     if (!archiveTarget) return;
-    await runAction(
+
+    const succeeded = await runAction(
       archiveTarget,
-      () => apiPatch(`/admin/products/${archiveTarget.id}/archive`, {}, { auth: true }),
+      () =>
+        apiPatch(
+          `/admin/products/${archiveTarget.id}/archive`,
+          {},
+          { auth: true }
+        ),
       `“${archiveTarget.name}” archived.`
     );
-    setArchiveTarget(null);
+
+    if (succeeded) {
+      setArchiveTarget(null);
+    }
   };
 
   const openReject = (product) => {
@@ -106,17 +120,27 @@ export default function AdminProductsPage() {
 
   const handleConfirmReject = async () => {
     if (!rejectTarget) return;
+
     if (!rejectReason.trim()) {
       setRejectError("A rejection reason is required.");
       return;
     }
+
     const target = rejectTarget;
-    await runAction(
+
+    const succeeded = await runAction(
       target,
       () =>
-        apiPatch(`/admin/products/${target.id}/reject`, { reason: rejectReason.trim() }, { auth: true }),
+        apiPatch(
+          `/admin/products/${target.id}/reject`,
+          { reason: rejectReason.trim() },
+          { auth: true }
+        ),
       `“${target.name}” rejected.`
     );
+
+    if (!succeeded) return;
+
     setRejectTarget(null);
     setRejectReason("");
   };

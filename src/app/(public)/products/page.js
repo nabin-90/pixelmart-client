@@ -44,7 +44,8 @@ function ExploreContent() {
   const [result, setResult] = useState({ key: null, products: null, error: "" });
   const requestKey = `${paramsKey}#${retryNonce}`;
   const isCurrent = result.key === requestKey;
-  const isInitialLoading = !isCurrent && result.products === null && !result.error;
+  const isInitialLoading =
+    !isCurrent && result.products === null;
 
   useEffect(() => {
     const controller = new AbortController();

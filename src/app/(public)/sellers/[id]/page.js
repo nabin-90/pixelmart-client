@@ -23,7 +23,41 @@ function SellerProfileContent({ id }) {
     let cancelled = false;
     apiGet(`/sellers/${encodeURIComponent(id)}`, { signal: controller.signal })
       .then((data) => {
-        if (!cancelled) setResult({ key: requestKey, profile: data, error: null });
+        if (cancelled) return;
+
+        if (
+          !data ||
+          typeof data !== "object" ||
+          Array.isArray(data) ||
+          !data.seller ||
+          typeof data.seller !== "object" ||
+          !data.seller.id ||
+          !Array.isArray(data.products)
+        ) {
+          throw new Error(
+            "The seller profile response is incomplete. Please try again."
+          );
+        }
+
+        setResult({
+          key: requestKey,
+          profile: {
+            ...data,
+            products: data.products,
+            seller: {
+              ...data.seller,
+              name:
+                typeof data.seller.name === "string" && data.seller.name.trim()
+                  ? data.seller.name
+                  : "Seller",
+              approvedProductCount:
+                Number.isFinite(data.seller.approvedProductCount)
+                  ? data.seller.approvedProductCount
+                  : data.products.length,
+            },
+          },
+          error: null,
+        });
       })
       .catch((err) => {
         if (!cancelled && err?.name !== "AbortError") {

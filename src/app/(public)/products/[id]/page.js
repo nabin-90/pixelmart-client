@@ -58,7 +58,35 @@ function ProductDetailsContent({ id }) {
     let cancelled = false;
     apiGet(`/products/${encodeURIComponent(id)}`, { signal: controller.signal })
       .then((data) => {
-        if (!cancelled) setResult({ key: requestKey, product: data, error: null });
+        if (cancelled) return;
+
+        if (
+          !data ||
+          typeof data !== "object" ||
+          Array.isArray(data) ||
+          typeof data.name !== "string" ||
+          !data.name.trim() ||
+          typeof data.thumbnail !== "string" ||
+          !data.thumbnail.trim()
+        ) {
+          throw new Error(
+            "The product response is incomplete. Please try again."
+          );
+        }
+
+        setResult({
+          key: requestKey,
+          product: {
+            ...data,
+            previewImages: Array.isArray(data.previewImages)
+              ? data.previewImages.filter(
+                  (url) => typeof url === "string" && url.trim()
+                )
+              : [],
+            tags: Array.isArray(data.tags) ? data.tags : [],
+          },
+          error: null,
+        });
       })
       .catch((err) => {
         if (!cancelled && err?.name !== "AbortError") {

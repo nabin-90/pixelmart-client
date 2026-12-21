@@ -49,7 +49,7 @@ export default function AdminUsersPage() {
   const requestKey = `admin-users#${nonce}`;
   const isCurrent = result.key === requestKey;
   const isInitialLoading =
-    !isCurrent && result.users === null && !result.error;
+    !isCurrent && result.users === null;
 
   useEffect(() => {
     const controller = new AbortController();

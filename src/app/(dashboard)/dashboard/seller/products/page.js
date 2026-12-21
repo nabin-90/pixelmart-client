@@ -47,7 +47,8 @@ export default function SellerProductsPage() {
 
   const requestKey = `seller-products#${nonce}`;
   const isCurrent = result.key === requestKey;
-  const isInitialLoading = !isCurrent && result.products === null && !result.error;
+  const isInitialLoading =
+    !isCurrent && result.products === null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -205,7 +206,6 @@ export default function SellerProductsPage() {
                     <th scope="col" className="px-5 py-3.5">Product</th>
                     <th scope="col" className="px-5 py-3.5">Category</th>
                     <th scope="col" className="px-5 py-3.5">Price</th>
-                    <th scope="col" className="px-5 py-3.5">Sales</th>
                     <th scope="col" className="px-5 py-3.5">Rating</th>
                     <th scope="col" className="px-5 py-3.5">Status</th>
                     <th scope="col" className="px-5 py-3.5">Created</th>
@@ -232,7 +232,6 @@ export default function SellerProductsPage() {
                       </td>
                       <td className="px-5 py-3.5 text-ink/70">{product.categoryName}</td>
                       <td className="px-5 py-3.5"><PriceCell product={product} /></td>
-                      <td className="px-5 py-3.5 text-ink/70">{product.totalSales ?? 0}</td>
                       <td className="px-5 py-3.5"><RatingCell product={product} /></td>
                       <td className="px-5 py-3.5"><ProductStatusBadge status={product.status} /></td>
                       <td className="px-5 py-3.5 whitespace-nowrap text-ink/60">{formatDate(product.createdAt)}</td>
@@ -263,7 +262,6 @@ export default function SellerProductsPage() {
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/8 pt-3">
                     <div className="flex items-center gap-4 text-sm">
                       <PriceCell product={product} />
-                      <span className="text-ink/55">{product.totalSales ?? 0} sales</span>
                       <RatingCell product={product} />
                     </div>
                     {renderActions(product)}
