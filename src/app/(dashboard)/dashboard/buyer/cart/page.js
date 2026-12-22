@@ -342,9 +342,26 @@ export default function BuyerCartPage() {
         </div>
         <p className="mt-2 text-sm leading-relaxed text-ink/55">
           Total covers available items only, at current server prices.
-          Checkout isn&apos;t available yet — payment arrives in a later
-          phase, so nothing here can be purchased today.
+          Checkout reserves your order as awaiting payment — no payment is
+          taken today.
         </p>
+        {cart.availableItemCount === cart.itemCount &&
+        cart.itemCount > 0 ? (
+          <div className="mt-5">
+            <Button
+              asChild
+              className="h-12 rounded-full px-8 text-base font-bold shadow-md"
+            >
+              <Link href="/dashboard/buyer/checkout">
+                Proceed to checkout
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <p className="mt-4 text-sm font-medium text-red-700">
+            Remove unavailable items above to continue to checkout.
+          </p>
+        )}
       </div>
     </>
   );
