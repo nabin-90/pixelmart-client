@@ -17,14 +17,22 @@ import { toast } from "sonner";
 import { OverviewHeader } from "@/app/components/dashboard/DashboardCards";
 import EmptyState from "@/app/components/products/EmptyState";
 import { Button } from "@/app/components/ui/button";
+import { Input } from "@/app/components/ui/input";
 import { useSession } from "@/lib/auth-client";
 import { getRoleDashboardPath } from "@/lib/auth-redirect";
 import { apiGet, apiPost } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+const STORE_NAME_MAX_LENGTH = 120;
+const STORE_DESCRIPTION_MAX_LENGTH = 500;
 const NOTE_MAX_LENGTH = 500;
 const APPLICATION_CALLBACK = "/dashboard/buyer/seller-application";
+
+const textareaClassName =
+  "w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-base shadow-none outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm";
+const inputClassName =
+  "h-12 rounded-xl border-ink/15 bg-white px-4 shadow-none focus-visible:border-primary focus-visible:ring-primary/25";
 
 const STATUS_STYLES = {
   pending: "bg-amber-100 text-amber-800 ring-amber-600/25",
@@ -49,8 +57,20 @@ function ApplicationStatusBadge({ status }) {
   );
 }
 
-function ApplicationForm({ onSubmitted, isReapply = false }) {
-  const [note, setNote] = useState("");
+function ApplicationForm({
+  onSubmitted,
+  isReapply = false,
+  initialStoreName = "",
+  initialStoreDescription = "",
+  initialNote = "",
+}) {
+  const [storeName, setStoreName] = useState(initialStoreName);
+  const [storeDescription, setStoreDescription] = useState(
+    initialStoreDescription
+  );
+  const [note, setNote] = useState(initialNote);
+  const [storeNameError, setStoreNameError] = useState("");
+  const [storeDescriptionError, setStoreDescriptionError] = useState("");
   const [noteError, setNoteError] = useState("");
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -60,20 +80,55 @@ function ApplicationForm({ onSubmitted, isReapply = false }) {
     if (isSubmitting) return;
     setFormError("");
 
+    const trimmedStoreName = storeName.trim();
+    const trimmedStoreDescription = storeDescription.trim();
     const trimmed = note.trim();
+    let hasError = false;
+
+    if (!trimmedStoreName) {
+      setStoreNameError("Store name is required.");
+      hasError = true;
+    } else if (trimmedStoreName.length > STORE_NAME_MAX_LENGTH) {
+      setStoreNameError(
+        `Store name must be at most ${STORE_NAME_MAX_LENGTH} characters.`
+      );
+      hasError = true;
+    } else {
+      setStoreNameError("");
+    }
+
+    if (!trimmedStoreDescription) {
+      setStoreDescriptionError("Store description is required.");
+      hasError = true;
+    } else if (trimmedStoreDescription.length > STORE_DESCRIPTION_MAX_LENGTH) {
+      setStoreDescriptionError(
+        `Store description must be at most ${STORE_DESCRIPTION_MAX_LENGTH} characters.`
+      );
+      hasError = true;
+    } else {
+      setStoreDescriptionError("");
+    }
+
     if (trimmed.length > NOTE_MAX_LENGTH) {
       setNoteError(
         `Application note must be at most ${NOTE_MAX_LENGTH} characters.`
       );
-      return;
+      hasError = true;
+    } else {
+      setNoteError("");
     }
-    setNoteError("");
+
+    if (hasError) return;
 
     setIsSubmitting(true);
     try {
       const created = await apiPost(
         "/seller-applications",
-        trimmed ? { applicationNote: trimmed } : {},
+        {
+          storeName: trimmedStoreName,
+          storeDescription: trimmedStoreDescription,
+          ...(trimmed ? { applicationNote: trimmed } : {}),
+        },
         { auth: true }
       );
       toast.success("Application submitted for review.");
@@ -105,6 +160,95 @@ function ApplicationForm({ onSubmitted, isReapply = false }) {
 
       <div>
         <label
+          htmlFor="store-name"
+          className="mb-1.5 block text-sm font-semibold text-ink"
+        >
+          Store name
+        </label>
+        <Input
+          id="store-name"
+          type="text"
+          value={storeName}
+          disabled={isSubmitting}
+          maxLength={STORE_NAME_MAX_LENGTH}
+          placeholder="e.g. Pixel UI Kits"
+          aria-invalid={Boolean(storeNameError) || undefined}
+          aria-describedby={
+            storeNameError ? "store-name-error" : "store-name-hint"
+          }
+          onChange={(e) => {
+            setStoreName(e.target.value);
+            setStoreNameError("");
+            setFormError("");
+          }}
+          className={inputClassName}
+        />
+        {storeNameError ? (
+          <p
+            id="store-name-error"
+            role="alert"
+            className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-destructive"
+          >
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{storeNameError}</span>
+          </p>
+        ) : (
+          <p id="store-name-hint" className="mt-1.5 text-xs text-ink/50">
+            {storeName.length}/{STORE_NAME_MAX_LENGTH} characters. This is how
+            your store will be presented to admins and buyers.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label
+          htmlFor="store-description"
+          className="mb-1.5 block text-sm font-semibold text-ink"
+        >
+          Store description
+        </label>
+        <textarea
+          id="store-description"
+          rows={3}
+          value={storeDescription}
+          disabled={isSubmitting}
+          maxLength={STORE_DESCRIPTION_MAX_LENGTH}
+          placeholder="What do you sell, and who is it for? e.g. Handmade UI kits and website templates for SaaS products."
+          aria-invalid={Boolean(storeDescriptionError) || undefined}
+          aria-describedby={
+            storeDescriptionError
+              ? "store-description-error"
+              : "store-description-hint"
+          }
+          onChange={(e) => {
+            setStoreDescription(e.target.value);
+            setStoreDescriptionError("");
+            setFormError("");
+          }}
+          className={textareaClassName}
+        />
+        {storeDescriptionError ? (
+          <p
+            id="store-description-error"
+            role="alert"
+            className="mt-1.5 flex items-start gap-1.5 text-sm font-medium text-destructive"
+          >
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{storeDescriptionError}</span>
+          </p>
+        ) : (
+          <p
+            id="store-description-hint"
+            className="mt-1.5 text-xs text-ink/50"
+          >
+            {storeDescription.length}/{STORE_DESCRIPTION_MAX_LENGTH}{" "}
+            characters.
+          </p>
+        )}
+      </div>
+
+      <div>
+        <label
           htmlFor="application-note"
           className="mb-1.5 block text-sm font-semibold text-ink"
         >
@@ -127,7 +271,7 @@ function ApplicationForm({ onSubmitted, isReapply = false }) {
             setNoteError("");
             setFormError("");
           }}
-          className="w-full rounded-xl border border-ink/15 bg-white px-4 py-3 text-base shadow-none outline-none placeholder:text-muted-foreground focus:border-primary focus:ring-4 focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+          className={textareaClassName}
         />
         {noteError ? (
           <p
@@ -336,6 +480,22 @@ export default function SellerApplicationPage() {
         <dl className="mt-6 space-y-4 border-t border-ink/8 pt-5 text-[15px]">
           <div>
             <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
+              Store name
+            </dt>
+            <dd className="mt-1 font-semibold leading-relaxed text-ink">
+              {application.storeName || "Not provided"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
+              Store description
+            </dt>
+            <dd className="mt-1 leading-relaxed whitespace-pre-line text-ink/70">
+              {application.storeDescription || "Not provided"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
               Your application note
             </dt>
             <dd className="mt-1 leading-relaxed text-ink/70">
@@ -388,7 +548,13 @@ export default function SellerApplicationPage() {
             Apply again
           </h2>
           <div className="mt-5">
-            <ApplicationForm onSubmitted={handleSubmitted} isReapply />
+            <ApplicationForm
+              onSubmitted={handleSubmitted}
+              isReapply
+              initialStoreName={application.storeName || ""}
+              initialStoreDescription={application.storeDescription || ""}
+              initialNote={application.applicationNote || ""}
+            />
           </div>
         </div>
       </>

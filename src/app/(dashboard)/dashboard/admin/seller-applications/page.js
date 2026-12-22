@@ -421,6 +421,7 @@ export default function AdminSellerApplicationsPage() {
                 <thead>
                   <tr className="border-b border-ink/10 bg-sand/60 text-xs font-bold tracking-wide text-ink/55 uppercase">
                     <th scope="col" className="px-5 py-3.5">Applicant</th>
+                    <th scope="col" className="px-5 py-3.5">Store</th>
                     <th scope="col" className="px-5 py-3.5">Application note</th>
                     <th scope="col" className="px-5 py-3.5">Status</th>
                     <th scope="col" className="px-5 py-3.5">Submitted</th>
@@ -435,6 +436,16 @@ export default function AdminSellerApplicationsPage() {
                       className="border-b border-ink/8 last:border-0"
                     >
                       <td className="px-5 py-3.5">{identityLines(application)}</td>
+                      <td className="max-w-52 px-5 py-3.5">
+                        <span className="block truncate font-semibold text-ink">
+                          {application.storeName || "—"}
+                        </span>
+                        {application.storeDescription && (
+                          <span className="mt-0.5 line-clamp-1 block text-xs text-ink/55">
+                            {application.storeDescription}
+                          </span>
+                        )}
+                      </td>
                       <td className="max-w-56 px-5 py-3.5 text-ink/65">
                         <span className="line-clamp-2">
                           {application.applicationNote || "—"}
@@ -468,8 +479,20 @@ export default function AdminSellerApplicationsPage() {
                     {identityLines(application)}
                     <ApplicationStatusBadge status={application.status} />
                   </div>
+                  {(application.storeName || application.storeDescription) && (
+                    <p className="mt-3 text-sm leading-relaxed text-ink/65">
+                      {application.storeName && (
+                        <strong className="font-bold text-ink">
+                          {application.storeName}
+                        </strong>
+                      )}
+                      {application.storeDescription &&
+                        (application.storeName ? " — " : "") +
+                          application.storeDescription}
+                    </p>
+                  )}
                   {application.applicationNote && (
-                    <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-ink/65">
+                    <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink/65">
                       {application.applicationNote}
                     </p>
                   )}
@@ -543,6 +566,16 @@ export default function AdminSellerApplicationsPage() {
               <div className="sm:col-span-2">
                 <DetailRow label="Applicant bio">
                   {detailsApplication.applicant?.bio || "Not provided"}
+                </DetailRow>
+              </div>
+              <div className="sm:col-span-2">
+                <DetailRow label="Store name">
+                  {detailsApplication.storeName || "Not provided"}
+                </DetailRow>
+              </div>
+              <div className="sm:col-span-2">
+                <DetailRow label="Store description">
+                  {detailsApplication.storeDescription || "Not provided"}
                 </DetailRow>
               </div>
               <div className="sm:col-span-2">
