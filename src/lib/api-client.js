@@ -32,7 +32,9 @@ export async function getAuthToken() {
 
 async function request(path, { method = "GET", body, auth = false, signal } = {}) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const isFormData =
+    typeof FormData !== "undefined" && body instanceof FormData;
+  if (body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
   if (auth) {
     headers.Authorization = `Bearer ${await getAuthToken()}`;
   }
@@ -42,7 +44,7 @@ async function request(path, { method = "GET", body, auth = false, signal } = {}
     res = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
       signal,
     });
   } catch (err) {
@@ -88,4 +90,52 @@ export function apiPatch(path, body, options = {}) {
 
 export function apiDelete(path, options = {}) {
   return request(path, { ...options, method: "DELETE" });
+}
+
+/**
+ * Multipart upload (browser sets the boundary content type). Used
+ * for the seller digital-file endpoint.
+ */
+export function apiUpload(path, formData, options = {}) {
+  return request(path, { ...options, method: "POST", body: formData });
+}
+
+/**
+ * Authenticated binary download (paid-order files). Sends the JWT
+ * from getAuthToken() — never an unauthenticated link — and returns
+ * the blob plus the server-provided Content-Disposition filename.
+ */
+export async function apiDownload(path) {
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { Authorization: `Bearer ${await getAuthToken()}` },
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "Could not reach the server. Please check your connection and try again."
+    );
+  }
+
+  if (!res.ok) {
+    let payload = null;
+    try {
+      payload = await res.json();
+    } catch {
+      payload = null;
+    }
+    const fallback =
+      res.status === 401
+        ? "Your session has expired. Please log in again."
+        : res.status === 503
+          ? "The service is temporarily unavailable. Please try again later."
+          : "Something went wrong. Please try again.";
+    throw new ApiError(res.status, payload?.message || fallback);
+  }
+
+  const blob = await res.blob();
+  const disposition = res.headers.get("content-disposition") || "";
+  const match = disposition.match(/filename="([^"]+)"/);
+  return { blob, filename: match ? match[1] : "download" };
 }

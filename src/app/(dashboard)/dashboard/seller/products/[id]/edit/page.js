@@ -3,14 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Info, RotateCcw, SearchX, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Info, RotateCcw, SearchX, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 
+import DigitalFileField from "@/app/components/products/DigitalFileField";
 import EmptyState from "@/app/components/products/EmptyState";
 import ProductForm from "@/app/components/products/ProductForm";
 import ProductStatusBadge from "@/app/components/products/ProductStatusBadge";
 import { Button } from "@/app/components/ui/button";
-import { apiGet, apiPatch } from "@/lib/api-client";
+import { apiGet, apiPatch, apiUpload } from "@/lib/api-client";
+import { formatDate, formatFileSize } from "@/lib/format";
 
 function toFormValues(product) {
   return {
@@ -113,6 +115,33 @@ export default function EditProductPage() {
     };
   }, [categoriesRequestKey]);
 
+  const [replacementFile, setReplacementFile] = useState(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [fileUploadError, setFileUploadError] = useState("");
+
+  const handleUploadFile = async () => {
+    if (isUploadingFile || !replacementFile) return;
+    setFileUploadError("");
+    setIsUploadingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", replacementFile);
+      await apiUpload(`/seller/products/${encodeURIComponent(id)}/file`, formData, {
+        auth: true,
+      });
+      toast.success("Digital file uploaded. Product is pending review again.");
+      setReplacementFile(null);
+      setProductRetryNonce((n) => n + 1);
+    } catch (err) {
+      const message =
+        err?.message || "Could not upload this file. Please try again.";
+      setFileUploadError(message);
+      toast.error(message);
+    } finally {
+      setIsUploadingFile(false);
+    }
+  };
+
   const handleUpdate = async (payload) => {
     await apiPatch(`/seller/products/${encodeURIComponent(id)}`, payload, { auth: true });
     toast.success("Product updated. It is pending review again.");
@@ -199,11 +228,108 @@ export default function EditProductPage() {
         <div className="mt-5 flex items-start gap-3 rounded-2xl border border-ink/10 bg-sand/60 p-4 text-sm leading-relaxed text-ink/70">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
           <p>
-            Saving changes returns this product to{" "}
-            <strong className="font-bold text-ink">Pending</strong> review. File
-            uploads are not available yet — file upload will be integrated
-            after the private-storage learning phase.
+            Saving changes — or uploading a replacement digital file —
+            returns this product to{" "}
+            <strong className="font-bold text-ink">Pending</strong> review.
           </p>
+        </div>
+
+        <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
+          <h2 className="text-lg font-extrabold tracking-tight text-ink">
+            Digital file
+          </h2>
+          {product.digitalFile ? (
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-[15px] sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
+                  Current file
+                </dt>
+                <dd className="mt-1 font-semibold break-all text-ink">
+                  {product.digitalFile.originalName}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
+                  Type
+                </dt>
+                <dd className="mt-1 text-ink/70">
+                  {product.digitalFile.mimeType || "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
+                  Size
+                </dt>
+                <dd className="mt-1 text-ink/70">
+                  {formatFileSize(product.digitalFile.sizeBytes)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold tracking-wide text-ink/45 uppercase">
+                  Uploaded
+                </dt>
+                <dd className="mt-1 text-ink/70">
+                  {formatDate(product.digitalFile.uploadedAt)}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <div
+              role="alert"
+              className="mt-4 flex items-start gap-3 rounded-xl border border-amber-600/25 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+            >
+              <TriangleAlert className="mt-0.5 h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+              <span>
+                No digital file uploaded yet. This product cannot be
+                approved until a file is uploaded below.
+              </span>
+            </div>
+          )}
+
+          <div className="mt-5">
+            <DigitalFileField
+              key={String(product.digitalFile?.uploadedAt || "none")}
+              id="replacement-file"
+              file={replacementFile}
+              disabled={isUploadingFile}
+              hint={
+                product.digitalFile
+                  ? "Choose a replacement file. The current file stays in place until the new upload succeeds, and the product returns to Pending review."
+                  : "Choose the file buyers will receive after payment. Stored privately — never a public link."
+              }
+              onFileChange={(file) => {
+                setReplacementFile(file);
+                setFileUploadError("");
+              }}
+            />
+          </div>
+
+          {fileUploadError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
+            >
+              {fileUploadError}
+            </div>
+          )}
+
+          <div className="mt-5">
+            <Button
+              type="button"
+              onClick={handleUploadFile}
+              disabled={isUploadingFile || !replacementFile}
+              className="h-11 rounded-full px-6 font-bold shadow-sm"
+            >
+              {isUploadingFile ? (
+                "Uploading…"
+              ) : (
+                <>
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  {product.digitalFile ? "Upload replacement" : "Upload file"}
+                </>
+              )}
+            </Button>
+          </div>
         </div>
 
         {!isCategoriesCurrent ? (

@@ -64,6 +64,7 @@ export default function ProductForm({
   submitLabel = "Save Product",
   submittingLabel = "Saving…",
   onSubmit,
+  digitalFileSlot = null,
 }) {
   const [values, setValues] = useState({
     name: initialValues.name || "",
@@ -401,6 +402,8 @@ export default function ProductForm({
           />
         </FormField>
       </div>
+
+      {digitalFileSlot}
 
       <Button
         type="submit"

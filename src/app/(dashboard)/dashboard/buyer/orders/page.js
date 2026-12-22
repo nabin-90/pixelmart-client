@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Clock, Package, RotateCcw, TriangleAlert } from "lucide-react";
+import { Check, Clock, Download, Loader2, Package, RotateCcw, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 
 import PayNowButton from "@/app/components/orders/PayNowButton";
 import { OverviewHeader } from "@/app/components/dashboard/DashboardCards";
@@ -11,7 +12,7 @@ import { ListSkeleton } from "@/app/components/products/LoadingSkeleton";
 import { Button } from "@/app/components/ui/button";
 import { useSession } from "@/lib/auth-client";
 import { getRoleDashboardPath } from "@/lib/auth-redirect";
-import { apiGet } from "@/lib/api-client";
+import { apiDownload, apiGet } from "@/lib/api-client";
 import { formatDate, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,38 @@ function OrderStatusBadge({ status }) {
     <span className="inline-flex items-center rounded-full bg-sand px-3 py-1 text-[11px] font-bold tracking-wide text-ink/60 uppercase ring-1 ring-ink/10">
       {label}
     </span>
+  );
+}
+
+/**
+ * Authenticated binary download: fetches the file bytes through the
+ * JWT-authenticated API (never an unauthenticated direct link),
+ * then saves them under the server-provided Content-Disposition
+ * filename via a temporary object URL.
+ */
+function DownloadItemButton({ orderId, item, isDownloading, onDownload }) {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={isDownloading}
+      onClick={() => onDownload(orderId, item)}
+      aria-label={`Download ${item.name || "product"}`}
+      className="h-9 rounded-full px-4 font-bold shadow-sm"
+    >
+      {isDownloading ? (
+        <>
+          <Loader2 className="animate-spin" aria-hidden="true" />
+          Downloading…
+        </>
+      ) : (
+        <>
+          <Download className="h-4 w-4" aria-hidden="true" />
+          Download
+        </>
+      )}
+    </Button>
   );
 }
 
@@ -85,6 +118,34 @@ export default function BuyerOrdersPage() {
   }, [requestKey]);
 
   const refresh = () => setNonce((n) => n + 1);
+
+  const [downloadingKey, setDownloadingKey] = useState(null);
+
+  const handleDownload = async (orderId, item) => {
+    const key = `${orderId}:${item.productId}`;
+    if (downloadingKey) return;
+    setDownloadingKey(key);
+    try {
+      const { blob, filename } = await apiDownload(
+        `/orders/${orderId}/download/${item.productId}`
+      );
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloading ${filename}`);
+    } catch (err) {
+      toast.error(
+        err?.message || "Could not download this file. Please try again."
+      );
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
 
   const shell = (children) => (
     <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -207,16 +268,28 @@ export default function BuyerOrdersPage() {
                     by {item.sellerName || "Unknown seller"}
                   </span>
                 </span>
-                <span className="inline-flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-bold text-ink">
-                    {formatPrice(item.unitPrice)}
+                <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-bold text-ink">
+                      {formatPrice(item.unitPrice)}
+                    </span>
+                    {item.discountPrice != null &&
+                      item.discountPrice < item.regularPrice && (
+                        <span className="text-sm font-medium text-ink/40 line-through">
+                          {formatPrice(item.regularPrice)}
+                        </span>
+                      )}
                   </span>
-                  {item.discountPrice != null &&
-                    item.discountPrice < item.regularPrice && (
-                      <span className="text-sm font-medium text-ink/40 line-through">
-                        {formatPrice(item.regularPrice)}
-                      </span>
-                    )}
+                  {order.status === "paid" && (
+                    <DownloadItemButton
+                      orderId={order.id}
+                      item={item}
+                      isDownloading={
+                        downloadingKey === `${order.id}:${item.productId}`
+                      }
+                      onDownload={handleDownload}
+                    />
+                  )}
                 </span>
               </li>
             ))}

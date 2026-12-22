@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { Info, RotateCcw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import DigitalFileField from "@/app/components/products/DigitalFileField";
 import ProductForm from "@/app/components/products/ProductForm";
 import { Button } from "@/app/components/ui/button";
-import { apiGet, apiPost } from "@/lib/api-client";
+import { apiGet, apiPost, apiUpload } from "@/lib/api-client";
 
 export default function AddProductPage() {
   const router = useRouter();
@@ -51,8 +52,52 @@ export default function AddProductPage() {
     setRetryNonce((n) => n + 1);
   };
 
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [createdProductId, setCreatedProductId] = useState(null);
+  const [uploadNotice, setUploadNotice] = useState("");
+
+  const uploadDigitalFile = async (productId, file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    await apiUpload(`/seller/products/${productId}/file`, formData, {
+      auth: true,
+    });
+  };
+
   const handleCreate = async (payload) => {
-    await apiPost("/seller/products", payload, { auth: true });
+    // Retry path after a failed upload: the product already exists,
+    // so only the file upload is retried — never a duplicate product.
+    if (createdProductId) {
+      if (!selectedFile) {
+        throw new Error("Please choose a digital file to upload.");
+      }
+      await uploadDigitalFile(createdProductId, selectedFile);
+      setUploadNotice("");
+      toast.success("Digital file uploaded. Product submitted for review.");
+      router.push("/dashboard/seller/products");
+      router.refresh();
+      return;
+    }
+
+    if (!selectedFile) {
+      throw new Error("Please choose a digital file to upload.");
+    }
+
+    const created = await apiPost("/seller/products", payload, { auth: true });
+    setCreatedProductId(created.id);
+
+    try {
+      await uploadDigitalFile(created.id, selectedFile);
+    } catch (err) {
+      const message =
+        err?.message || "The digital file could not be uploaded.";
+      setUploadNotice(
+        `Your product was created, but its digital file didn't upload: ${message} Choose the file again if needed and submit again — no duplicate product will be created.`
+      );
+      toast.error("Product created, but the file upload failed.");
+      return;
+    }
+
     toast.success("Product submitted for review.");
     router.push("/dashboard/seller/products");
     router.refresh();
@@ -69,12 +114,23 @@ export default function AddProductPage() {
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-ink/10 bg-sand/60 p-4 text-sm leading-relaxed text-ink/70">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
           <p>
-            <strong className="font-bold text-ink">File upload is not available yet.</strong>{" "}
-            Add your thumbnail and preview image URLs plus file details now — secure
-            private file upload will be integrated after the private-storage
-            learning phase.
+            <strong className="font-bold text-ink">A digital file is required.</strong>{" "}
+            Add your product details below, then choose the file buyers will
+            receive. It is stored privately and is downloadable only after a
+            paid order — your thumbnail and preview image URLs are separate
+            public listing assets.
           </p>
         </div>
+
+        {uploadNotice && (
+          <div
+            role="alert"
+            className="mt-5 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
+          >
+            <TriangleAlert className="mt-0.5 h-4.5 w-4.5 shrink-0" aria-hidden="true" />
+            <span>{uploadNotice}</span>
+          </div>
+        )}
 
         {categoriesState.status === "loading" ? (
           <div
@@ -131,9 +187,19 @@ export default function AddProductPage() {
           <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
             <ProductForm
               categories={categoriesState.categories}
-              submitLabel="Submit for Review"
+              submitLabel={createdProductId ? "Retry file upload" : "Submit for Review"}
               submittingLabel="Submitting…"
               onSubmit={handleCreate}
+              digitalFileSlot={
+                <DigitalFileField
+                  id="new-product-file"
+                  file={selectedFile}
+                  onFileChange={(file) => {
+                    setSelectedFile(file);
+                    setUploadNotice("");
+                  }}
+                />
+              }
             />
           </div>
         )}
