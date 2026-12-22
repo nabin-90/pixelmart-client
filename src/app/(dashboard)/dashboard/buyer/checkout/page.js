@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import PayNowButton from "@/app/components/orders/PayNowButton";
 import { OverviewHeader } from "@/app/components/dashboard/DashboardCards";
 import EmptyState from "@/app/components/products/EmptyState";
 import { ListSkeleton } from "@/app/components/products/LoadingSkeleton";
@@ -217,13 +218,22 @@ export default function BuyerCheckoutPage() {
           <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-ink">
             Order placed
           </h2>
-          <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-ink/65">
-            <strong className="font-bold text-ink">
-              Awaiting payment — not paid yet.
-            </strong>{" "}
-            Payment isn&apos;t available yet, so this order is reserved at
-            the prices below and nothing was charged.
-          </p>
+          {placedOrder.status === "paid" ? (
+            <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-ink/65">
+              <strong className="font-bold text-ink">
+                Payment confirmed — this order is paid.
+              </strong>{" "}
+              Thank you! Your order details are below and in Your Orders.
+            </p>
+          ) : (
+            <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-ink/65">
+              <strong className="font-bold text-ink">
+                Awaiting payment — not paid yet.
+              </strong>{" "}
+              This order is reserved at the prices below. Use Pay now to
+              complete it securely with Stripe.
+            </p>
+          )}
         </div>
 
         <dl className="mt-6 grid gap-x-6 gap-y-4 border-t border-ink/8 pt-5 text-[15px] sm:grid-cols-2">
@@ -248,10 +258,17 @@ export default function BuyerCheckoutPage() {
               Status
             </dt>
             <dd className="mt-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold tracking-wide text-amber-800 uppercase ring-1 ring-amber-600/25">
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                Awaiting payment
-              </span>
+              {placedOrder.status === "paid" ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-lime-pop/60 px-3 py-1 text-[11px] font-bold tracking-wide text-ink uppercase ring-1 ring-lime-pop">
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  Paid
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold tracking-wide text-amber-800 uppercase ring-1 ring-amber-600/25">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  Awaiting payment
+                </span>
+              )}
             </dd>
           </div>
           <div>
@@ -294,6 +311,9 @@ export default function BuyerCheckoutPage() {
         </ul>
 
         <div className="mt-6 flex flex-wrap justify-center gap-3">
+          {placedOrder.status === "pending_payment" && (
+            <PayNowButton orderId={placedOrder.id} />
+          )}
           <Button asChild className="h-11 rounded-full px-6 font-bold shadow-sm">
             <Link href="/dashboard/buyer/orders">View your orders</Link>
           </Button>

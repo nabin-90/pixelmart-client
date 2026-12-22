@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Clock, Package, RotateCcw, TriangleAlert } from "lucide-react";
+import { Check, Clock, Package, RotateCcw, TriangleAlert } from "lucide-react";
 
+import PayNowButton from "@/app/components/orders/PayNowButton";
 import { OverviewHeader } from "@/app/components/dashboard/DashboardCards";
 import EmptyState from "@/app/components/products/EmptyState";
 import { ListSkeleton } from "@/app/components/products/LoadingSkeleton";
@@ -15,6 +16,14 @@ import { formatDate, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 function OrderStatusBadge({ status }) {
+  if (status === "paid") {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-lime-pop/60 px-3 py-1 text-[11px] font-bold tracking-wide text-ink uppercase ring-1 ring-lime-pop">
+        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+        Paid
+      </span>
+    );
+  }
   if (status === "pending_payment") {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold tracking-wide text-amber-800 uppercase ring-1 ring-amber-600/25">
@@ -214,11 +223,13 @@ export default function BuyerOrdersPage() {
           </ul>
 
           {order.status === "pending_payment" && (
-            <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
-              Awaiting payment — this order is <strong>not paid</strong>.
-              Payment isn&apos;t available yet; you&apos;ll be able to
-              complete it when checkout payments launch.
-            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3">
+              <p className="max-w-md text-sm leading-relaxed text-amber-900">
+                Awaiting payment — this order is <strong>not paid</strong>{' '}
+                yet. Complete it securely with Stripe to confirm your order.
+              </p>
+              <PayNowButton orderId={order.id} />
+            </div>
           )}
         </article>
       ))}
