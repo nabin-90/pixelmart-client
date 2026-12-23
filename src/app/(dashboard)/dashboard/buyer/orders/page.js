@@ -300,6 +300,17 @@ export default function BuyerOrdersPage() {
               <p className="max-w-md text-sm leading-relaxed text-amber-900">
                 Awaiting payment — this order is <strong>not paid</strong>{' '}
                 yet. Complete it securely with Stripe to confirm your order.
+                {order.payment?.lastPaymentError && (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/dashboard/buyer/orders/${order.id}/failed`}
+                      className="font-bold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                    >
+                      View payment failure details
+                    </Link>
+                  </>
+                )}
               </p>
               <PayNowButton orderId={order.id} />
             </div>

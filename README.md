@@ -21,17 +21,25 @@ The Express API in the server repo must be running for marketplace data
 
 PixelMart lets visitors browse approved digital products, lets creators
 (sellers) submit products for admin review, and lets administrators moderate
-products and manage user roles/blocking. Accounts, sessions, and roles are
-powered by Better Auth; this client also hosts the Better Auth server
-configuration and its MongoDB adapter.
+products and manage user roles/blocking. Buyers check out through Stripe,
+download purchased files securely, and review what they bought; sellers see
+aggregation-backed sales/earnings statistics; admins get order and payment
+record views. Accounts, sessions, and roles are powered by Better Auth;
+this client also hosts the Better Auth server configuration and its MongoDB
+adapter.
 
 ## Main features
 
 - **Public marketplace** — home page with dynamic categories, Featured and
-  Trending product sections, a How It Works section, and a seller CTA;
-  product listing with search, category/price/rating/file-type filters and
-  sorting; product detail pages with preview gallery and a link to the
-  seller's public profile.
+  Trending products, Featured Creators, a Customer Reviews section (genuine
+  verified-buyer reviews only), How It Works, and a seller CTA; product
+  listing with search, category/price/rating/file-type filters, sorting, and
+  server-driven pagination; product detail pages with preview gallery,
+  verified-buyer reviews (create/edit/delete for purchasers), and a link to
+  the seller's public profile.
+- **AI product assistant** — floating assistant on public pages that sends
+  natural-language requests to the Express backend
+  (`POST /api/ai/recommendations`); Gemini is never called from the browser.
 - **Public seller profiles** — `/sellers/:id` shows a seller's name, photo,
   bio, approved-product count, and their approved products.
 - **Accounts** — email/password registration and sign-in (optional Google
@@ -39,11 +47,22 @@ configuration and its MongoDB adapter.
   phone, bio; email/role/status are read-only).
 - **Informational pages** — About, Contact, Privacy Policy, and Terms &
   Conditions.
+- **Commerce** — cart, checkout, Stripe hosted payment with
+  Success/Cancelled/Failed return pages (status always confirmed via the
+  server, never the redirect), order history with paid-order downloads,
+  and recovery actions for unpaid orders.
 - **Role dashboards**
-  - Buyer: overview and profile.
-  - Seller: overview, product list, add/edit product, archive, profile.
-  - Admin: overview, product moderation (approve/reject/archive), user
-    management (roles, block/unblock), profile.
+  - Buyer: statistics overview (purchases, spent, downloadable products,
+    reviews, recent purchases/downloads), cart, checkout, orders, reviews,
+    seller application, profile.
+  - Seller: statistics overview (product counts, gross/commission/net,
+    average rating, monthly chart, best sellers), product list, add/edit
+    product with private file upload, archive, sales, earnings, product
+    reviews (read-only), profile.
+  - Admin: statistics overview (users/products/revenue, monthly charts,
+    category distribution), product moderation (approve/reject/archive),
+    user management (paginated; roles, block/unblock), orders, payments,
+    review moderation, seller applications, profile.
 - **Blocked-account protection** — blocked users see a blocked state in the
   dashboard, cannot update their Better Auth profile or mint API tokens,
   and are rejected by the API; sign-out always works.
@@ -128,8 +147,8 @@ src/app/
   not-found.js               Global 404
   (public)/
     layout.js                Navbar + Footer shell
-    page.js                  Home (Hero, Categories, Featured, Trending, How It Works, Seller CTA)
-    products/                Listing (loading/error boundaries) + [id] detail
+    page.js                  Home (Hero, Categories, Featured, Trending, Featured Creators, Customer Reviews, How It Works, Seller CTA)
+    products/                Paginated listing (loading/error boundaries) + [id] detail with reviews
     sellers/[id]/            Public seller profile (loading/error boundaries)
     about/ contact/ privacy/ terms/
     login/ register/
@@ -137,11 +156,17 @@ src/app/
     layout.js                Authenticated shell: sidebar/topbar, role guard, blocked state
     profile/                 Redirects to the role-specific profile
     dashboard/
-      buyer/                 Overview + profile
-      seller/                Overview, products, products/add, products/[id]/edit, profile
-      admin/                 Overview, products (moderation), users, profile
+      buyer/                 Overview (statistics), cart, checkout, orders,
+                             orders/[id]/success|cancel|failed, reviews,
+                             seller-application, profile
+      seller/                Overview (statistics), products, products/add,
+                             products/[id]/edit, sales, earnings, reviews, profile
+      admin/                 Overview (statistics), products (moderation), users
+                             (paginated), orders, payments, reviews,
+                             seller-applications, profile
   api/auth/[...all]/route.js Better Auth handlers
-src/app/components/          layout, home, products, dashboard, profile, users, auth, info, ui
+src/app/components/          layout, home, products, dashboard, profile, users,
+                             auth, info, orders, reviews, admin, ai, ui
 src/lib/
   auth.js                    Better Auth server config (roles, JWT, blocked hook)
   auth-client.js             Browser auth client
@@ -179,10 +204,13 @@ sends it as a Bearer token for that single request (never stored in browser
 storage), and unwraps the server's `{ success, message, data }` envelope —
 throwing a typed `ApiError` (with HTTP status) otherwise. Login-expiry,
 forbidden, and unavailable states are surfaced from that status.
+`apiGetWithPagination` additionally returns the envelope's sibling
+`pagination` metadata for the paginated products and admin-users lists.
 
 ## Deliberately not implemented yet
 
-Seller application/approval workflow, cart/checkout and payments, private
-file storage and secure downloads, verified-purchaser reviews, seller
-commission, pagination, and AI recommendations are reserved for later
-phases. The UI says so honestly wherever a feature is not live.
+Automated seller payouts (earnings are calculated and displayed, never
+disbursed), pagination beyond the Explore Products and Admin Users pages,
+and chat-history persistence for the AI assistant (single-turn by design;
+queries are never stored). Everything else listed above is implemented; the
+UI says so honestly wherever a feature is not live.

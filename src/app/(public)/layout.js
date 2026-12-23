@@ -1,3 +1,4 @@
+import AiAssistant from "@/app/components/ai/AiAssistant";
 import Footer from "@/app/components/layout/Footer";
 import Navbar from "@/app/components/layout/Navbar";
 
@@ -15,6 +16,7 @@ export default function PublicLayout({ children }) {
         {children}
       </main>
       <Footer />
+      <AiAssistant />
     </div>
   );
 }
