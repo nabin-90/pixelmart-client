@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ClipboardList,
   Compass,
+  Download,
   Info,
   Receipt,
   ShoppingBag,
@@ -18,130 +18,48 @@ import {
   OverviewHeader,
   ShortcutCard,
 } from "@/app/components/dashboard/DashboardCards";
-import StarsRating from "@/app/components/reviews/StarsRating";
-import { Button } from "@/app/components/ui/button";
+import {
+  StatCard,
+  StatsErrorState,
+  StatsSkeleton,
+} from "@/app/components/dashboard/StatCard";
+import { useDashboardStats } from "@/app/components/dashboard/useDashboardStats";
 import { useSession } from "@/lib/auth-client";
-import { apiGet } from "@/lib/api-client";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 
 function firstName(user) {
   const name = (user?.name || "").trim();
   return name ? name.split(/\s+/)[0] : null;
 }
 
-function ReviewsPanelContent({ nonce, retry }) {
-  const [result, setResult] = useState({ key: null, reviews: null, error: "" });
-  const requestKey = `buyer-overview-reviews#${nonce}`;
-  const isCurrent = result.key === requestKey;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-    apiGet("/reviews/me", { auth: true, signal: controller.signal })
-      .then((data) => {
-        if (!cancelled) {
-          setResult({
-            key: requestKey,
-            reviews: Array.isArray(data) ? data : [],
-            error: "",
-          });
-        }
-      })
-      .catch((err) => {
-        if (!cancelled && err?.name !== "AbortError") {
-          setResult({
-            key: requestKey,
-            reviews: null,
-            error: err?.message || "Could not load your reviews.",
-          });
-        }
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, [requestKey]);
-
-  if (!isCurrent) {
-    return (
-      <div aria-busy="true" aria-label="Loading your reviews" className="animate-pulse space-y-2.5">
-        <div className="h-4 w-2/3 rounded bg-ink/10" />
-        <div className="h-3.5 w-full rounded bg-ink/10" />
-        <div className="h-3.5 w-1/2 rounded bg-ink/10" />
-      </div>
-    );
-  }
-
-  if (result.error) {
-    return (
-      <>
-        <p>
-          <strong>Couldn&apos;t load your reviews.</strong> {result.error}
-        </p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={retry}
-          className="h-9 rounded-full px-4 font-bold"
-        >
-          Try again
-        </Button>
-      </>
-    );
-  }
-
-  const reviews = result.reviews || [];
-  if (reviews.length === 0) {
-    return (
-      <p>
-        <strong>No reviews yet.</strong> After purchasing a product, you can
-        review it from its product page — reviews are tied to your paid
-        orders. Everything you write will appear in{" "}
-        <Link
-          href="/dashboard/buyer/reviews"
-          className="font-semibold text-primary underline-offset-4 hover:underline"
-        >
-          My Reviews
-        </Link>
-        .
-      </p>
-    );
-  }
-
-  const latest = reviews[0];
+function StatCardGrid({ stats }) {
   return (
-    <>
-      <p>
-        <strong>
-          You have written {reviews.length}{" "}
-          {reviews.length === 1 ? "review" : "reviews"}.
-        </strong>{" "}
-        Your latest review:
-      </p>
-      <div className="rounded-xl bg-sand/60 p-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <StarsRating rating={latest.rating} />
-          <span className="text-sm font-semibold text-ink">
-            {latest.product?.name || "Product"}
-          </span>
-          <span className="text-xs text-ink/50">
-            {formatDate(latest.createdAt)}
-          </span>
-        </div>
-        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink/75">
-          {latest.comment}
-        </p>
-      </div>
-      <p>
-        <Link
-          href="/dashboard/buyer/reviews"
-          className="font-semibold text-primary underline-offset-4 hover:underline"
-        >
-          Manage your reviews
-        </Link>
-      </p>
-    </>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <StatCard
+        icon={ShoppingBag}
+        label="Total purchases"
+        value={stats.totalPurchases}
+        sub="Paid orders"
+      />
+      <StatCard
+        icon={Receipt}
+        label="Total spent"
+        value={formatPrice(stats.totalSpent)}
+        sub="Verified paid orders"
+      />
+      <StatCard
+        icon={Download}
+        label="Downloadable products"
+        value={stats.downloadableProducts}
+        sub="Paid products with files"
+      />
+      <StatCard
+        icon={Star}
+        label="My reviews"
+        value={stats.totalReviews}
+        sub="Active reviews written"
+      />
+    </div>
   );
 }
 
@@ -149,15 +67,113 @@ export default function BuyerOverviewPage() {
   const { data: session } = useSession();
   const user = session?.user ?? null;
   const name = firstName(user);
-  const [reviewsNonce, setReviewsNonce] = useState(0);
+  const { data: stats, error, isLoading, retry } = useDashboardStats("/stats/buyer");
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <OverviewHeader
         eyebrow="Buyer dashboard"
         title={name ? `Welcome back, ${name}` : "Welcome to your dashboard"}
-        description="Your buyer home on PixelMart — jump back into the marketplace or manage your account details."
+        description="Your buyer home on PixelMart — purchases, downloads and reviews, straight from your paid orders."
       />
+
+      <div className="mt-8">
+        {error ? (
+          <StatsErrorState
+            status={error.status}
+            message={error.message}
+            onRetry={retry}
+            role={user?.role}
+          />
+        ) : isLoading || !stats ? (
+          <StatsSkeleton cards={4} />
+        ) : (
+          <StatCardGrid stats={stats} />
+        )}
+      </div>
+
+      {!error && stats && (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <InfoPanel icon={ShoppingBag} title="Recent purchases">
+            {stats.recentPurchases.length === 0 ? (
+              <p>
+                <strong>No purchases yet.</strong> When you buy a product,
+                it will appear here with its order summary.{" "}
+                <Link
+                  href="/products"
+                  className="font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  Browse the marketplace
+                </Link>
+                .
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {stats.recentPurchases.map((purchase) => (
+                  <li
+                    key={purchase.orderId}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-sand/60 px-4 py-3"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-ink">
+                        {(purchase.items || []).map((i) => i.name).join(" · ") ||
+                          "Purchase"}
+                      </span>
+                      <span className="block text-xs text-ink/55">
+                        {formatDate(purchase.date)}
+                      </span>
+                    </span>
+                    <span className="font-bold text-ink">
+                      {formatPrice(purchase.totalAmount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p>
+              <Link
+                href="/dashboard/buyer/orders"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                View all orders
+              </Link>
+            </p>
+          </InfoPanel>
+
+          <InfoPanel icon={Download} title="Recent downloads">
+            {stats.recentDownloads.length === 0 ? (
+              <p>
+                <strong>No downloads yet.</strong> Files you download from
+                paid orders will appear here, most recent first.
+              </p>
+            ) : (
+              <ul className="space-y-3">
+                {stats.recentDownloads.map((download, index) => (
+                  <li
+                    key={`${download.orderId}-${download.productId}-${index}`}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-sand/60 px-4 py-3"
+                  >
+                    <span className="min-w-0 truncate font-semibold text-ink">
+                      {download.name || "Product"}
+                    </span>
+                    <span className="text-sm text-ink/55">
+                      {formatDate(download.downloadedAt)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p>
+              <Link
+                href="/dashboard/buyer/reviews"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                Manage your reviews ({stats.totalReviews})
+              </Link>
+            </p>
+          </InfoPanel>
+        </div>
+      )}
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <ShortcutCard
@@ -196,42 +212,6 @@ export default function BuyerOverviewPage() {
           description="Review your account details and keep your name, photo URL, phone and bio up to date."
           href="/dashboard/buyer/profile"
         />
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <InfoPanel icon={ShoppingBag} title="Purchases">
-          <p>
-            <strong>
-              Add products to your cart and place orders from there.
-            </strong>{" "}
-            Orders you place appear in{" "}
-            <Link
-              href="/dashboard/buyer/orders"
-              className="font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              Your Orders
-            </Link>{" "}
-            with snapshot prices. Payment isn&apos;t available yet, so orders
-            stay awaiting payment and nothing is delivered today.
-          </p>
-          <p>
-            You can also browse approved listings and preview imagery in the{" "}
-            <Link
-              href="/products"
-              className="font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              marketplace
-            </Link>
-            .
-          </p>
-        </InfoPanel>
-
-        <InfoPanel icon={Star} title="Reviews">
-          <ReviewsPanelContent
-            nonce={reviewsNonce}
-            retry={() => setReviewsNonce((n) => n + 1)}
-          />
-        </InfoPanel>
       </div>
 
       <div className="mt-4 flex items-start gap-3 rounded-2xl border border-ink/10 bg-sand/60 p-5 text-sm leading-relaxed text-ink/70">

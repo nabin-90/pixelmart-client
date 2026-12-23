@@ -1,12 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import {
+  BadgeDollarSign,
   ClipboardCheck,
   Eye,
+  HandCoins,
   ListChecks,
   PackagePlus,
   PencilLine,
   Star,
+  TrendingUp,
+  Trophy,
   UserRound,
 } from "lucide-react";
 
@@ -15,7 +20,18 @@ import {
   OverviewHeader,
   ShortcutCard,
 } from "@/app/components/dashboard/DashboardCards";
+import GroupedBarChart, {
+  monthLabel,
+} from "@/app/components/dashboard/GroupedBarChart";
+import {
+  StatCard,
+  StatsErrorState,
+  StatsSkeleton,
+} from "@/app/components/dashboard/StatCard";
+import StarsRating from "@/app/components/reviews/StarsRating";
+import { useDashboardStats } from "@/app/components/dashboard/useDashboardStats";
 import { useSession } from "@/lib/auth-client";
+import { formatPrice } from "@/lib/format";
 
 function firstName(user) {
   const name = (user?.name || "").trim();
@@ -47,14 +63,165 @@ export default function SellerOverviewPage() {
   const { data: session } = useSession();
   const user = session?.user ?? null;
   const name = firstName(user);
+  const { data: stats, error, isLoading, retry } =
+    useDashboardStats("/stats/seller");
+
+  const monthlyHasSales =
+    stats?.monthly?.some((m) => m.unitsSold > 0 || m.earnings > 0) ?? false;
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <OverviewHeader
         eyebrow="Seller dashboard"
         title={name ? `Welcome back, ${name}` : "Welcome to your dashboard"}
-        description="Your seller home on PixelMart — manage listings, submit new products, and follow each submission through review."
+        description="Your seller home on PixelMart — listing counts, verified sales and earnings from paid orders."
       />
+
+      <div className="mt-8">
+        {error ? (
+          <StatsErrorState
+            status={error.status}
+            message={error.message}
+            onRetry={retry}
+            role={user?.role}
+          />
+        ) : isLoading || !stats ? (
+          <StatsSkeleton cards={4} />
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <StatCard
+                icon={ListChecks}
+                label="Total products"
+                value={stats.products.total}
+              />
+              <StatCard
+                icon={Eye}
+                label="Approved"
+                value={stats.products.approved}
+                sub="Live in the marketplace"
+              />
+              <StatCard
+                icon={ClipboardCheck}
+                label="Pending"
+                value={stats.products.pending}
+                sub="Awaiting admin review"
+              />
+              <StatCard
+                icon={PencilLine}
+                label="Rejected"
+                value={stats.products.rejected}
+                sub="Action needed in My Products"
+              />
+            </div>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <StatCard
+                icon={TrendingUp}
+                label="Units sold"
+                value={stats.sales.unitsSold}
+                sub="From paid orders"
+              />
+              <StatCard
+                icon={BadgeDollarSign}
+                label="Gross sales"
+                value={formatPrice(stats.sales.grossSales)}
+                sub="Snapshot prices charged"
+              />
+              <StatCard
+                icon={HandCoins}
+                label="Commission (10%)"
+                value={formatPrice(stats.sales.commission)}
+                sub="Platform fee on sales"
+              />
+              <StatCard
+                icon={BadgeDollarSign}
+                label="Net earnings (90%)"
+                value={formatPrice(stats.sales.netEarnings)}
+                sub="Your share of paid sales"
+              />
+              <div className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Star className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="text-sm font-bold tracking-wide text-ink/55 uppercase">
+                    Average rating
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center gap-2.5">
+                  <StarsRating rating={stats.averageRating} showValue />
+                </div>
+                <p className="mt-1 text-sm text-ink/55">
+                  {stats.reviewCount}{" "}
+                  {stats.reviewCount === 1 ? "active review" : "active reviews"}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-4 lg:grid-cols-3">
+              <InfoPanel icon={TrendingUp} title="Monthly sales & earnings">
+                {monthlyHasSales ? (
+                  <GroupedBarChart
+                    data={stats.monthly.map((m) => ({
+                      label: monthLabel(m.month),
+                      values: [m.unitsSold, m.earnings],
+                    }))}
+                    series={[
+                      { label: "Units sold", barClassName: "bg-primary" },
+                      {
+                        label: "Net earnings",
+                        barClassName: "bg-lime-pop",
+                        format: (v) => formatPrice(v),
+                      },
+                    ]}
+                  />
+                ) : (
+                  <p>
+                    <strong>No paid sales in the last 12 months yet.</strong>{" "}
+                    Monthly units and net earnings from verified orders will
+                    chart here.
+                  </p>
+                )}
+              </InfoPanel>
+
+              <InfoPanel icon={Trophy} title="Best-selling products">
+                {stats.bestSelling.length === 0 ? (
+                  <p>
+                    <strong>No sales yet.</strong> Your best-selling products
+                    will appear here once buyers purchase them.
+                  </p>
+                ) : (
+                  <ul className="space-y-3">
+                    {stats.bestSelling.map((item) => (
+                      <li
+                        key={item.productId}
+                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl bg-sand/60 px-4 py-3"
+                      >
+                        <span className="min-w-0">
+                          <Link
+                            href={`/products/${item.productId}`}
+                            className="block truncate font-semibold text-ink underline-offset-4 hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                          >
+                            {item.name}
+                          </Link>
+                          <span className="block text-xs text-ink/55">
+                            {item.unitsSold}{" "}
+                            {item.unitsSold === 1 ? "sale" : "sales"}
+                          </span>
+                        </span>
+                        <span className="font-bold text-ink">
+                          {formatPrice(item.grossSales)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </InfoPanel>
+            </div>
+          </>
+        )}
+      </div>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <ShortcutCard
@@ -96,19 +263,6 @@ export default function SellerOverviewPage() {
               </div>
             ))}
           </div>
-          <p className="flex items-start gap-2 pt-2 text-sm">
-            <PencilLine
-              className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-              aria-hidden="true"
-            />
-            <span>
-              Editing an existing product sends it back to pending review, so
-              the public listing only ever shows reviewed content. File upload
-              for the products themselves arrives with secure private storage
-              in a later phase — for now, listings use thumbnail and preview
-              image URLs plus file details.
-            </span>
-          </p>
         </InfoPanel>
       </div>
     </section>
