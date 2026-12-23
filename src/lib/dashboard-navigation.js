@@ -10,6 +10,7 @@ const DASHBOARD_NAVIGATION = {
     { id: "overview", label: "Overview", href: "/dashboard/buyer" },
     { id: "cart", label: "Cart", href: "/dashboard/buyer/cart" },
     { id: "orders", label: "Orders", href: "/dashboard/buyer/orders" },
+    { id: "reviews", label: "My Reviews", href: "/dashboard/buyer/reviews" },
     {
       id: "seller-application",
       label: "Seller Application",
@@ -25,6 +26,7 @@ const DASHBOARD_NAVIGATION = {
       label: "Add Product",
       href: "/dashboard/seller/products/add",
     },
+    { id: "reviews", label: "Product Reviews", href: "/dashboard/seller/reviews" },
     { id: "profile", label: "Profile", href: "/dashboard/seller/profile" },
   ],
   admin: [
@@ -40,6 +42,7 @@ const DASHBOARD_NAVIGATION = {
       label: "Seller Applications",
       href: "/dashboard/admin/seller-applications",
     },
+    { id: "reviews", label: "Review Moderation", href: "/dashboard/admin/reviews" },
     { id: "profile", label: "Profile", href: "/dashboard/admin/profile" },
   ],
 };

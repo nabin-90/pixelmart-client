@@ -5,6 +5,7 @@ import {
   Check,
   ClipboardList,
   ShieldCheck,
+  Star,
   UserRound,
   Users,
   XCircle,
@@ -35,7 +36,7 @@ export default function AdminOverviewPage() {
         description="Your administrator home on PixelMart — review what sellers submit and keep the public marketplace intentional."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <ShortcutCard
           icon={ShieldCheck}
           title="Product Management"
@@ -53,6 +54,12 @@ export default function AdminOverviewPage() {
           title="Seller Applications"
           description="Review buyer applications to sell, approve accounts as sellers, or reject with a reason."
           href="/dashboard/admin/seller-applications"
+        />
+        <ShortcutCard
+          icon={Star}
+          title="Review Moderation"
+          description="Inspect verified-buyer reviews and remove any that break the rules, with a recorded reason."
+          href="/dashboard/admin/reviews"
         />
         <ShortcutCard
           icon={UserRound}

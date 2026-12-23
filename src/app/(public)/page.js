@@ -8,6 +8,7 @@ import {
 import SellerCta from "@/app/components/home/SellerCta";
 import WhyChoosePixelMart from "@/app/components/home/WhyChoosePixelMart";
 import FeaturedCreators from "@/app/components/home/FeaturedCreators";
+import CustomerReviews from "@/app/components/home/CustomerReviews";
 
 export default function HomePage() {
   return (
@@ -17,6 +18,7 @@ export default function HomePage() {
       <FeaturedProducts />
       <TrendingProducts />
       <FeaturedCreators />
+      <CustomerReviews />
       <HowItWorks />
       <WhyChoosePixelMart />
       <SellerCta />

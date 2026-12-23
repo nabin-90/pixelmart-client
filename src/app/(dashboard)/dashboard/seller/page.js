@@ -6,6 +6,7 @@ import {
   ListChecks,
   PackagePlus,
   PencilLine,
+  Star,
   UserRound,
 } from "lucide-react";
 
@@ -55,7 +56,7 @@ export default function SellerOverviewPage() {
         description="Your seller home on PixelMart — manage listings, submit new products, and follow each submission through review."
       />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <ShortcutCard
           icon={ListChecks}
           title="My Products"
@@ -67,6 +68,12 @@ export default function SellerOverviewPage() {
           title="Add Product"
           description="Submit a new digital product with its details, pricing and preview image URLs for review."
           href="/dashboard/seller/products/add"
+        />
+        <ShortcutCard
+          icon={Star}
+          title="Product Reviews"
+          description="Read verified-buyer reviews on your products, with product and rating filters."
+          href="/dashboard/seller/reviews"
         />
         <ShortcutCard
           icon={UserRound}

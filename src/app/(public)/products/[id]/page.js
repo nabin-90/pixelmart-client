@@ -9,43 +9,20 @@ import {
   FileArchive,
   FileText,
   HardDrive,
-  MessageSquare,
   RotateCcw,
   SearchX,
-  Star,
   Tag,
   TriangleAlert,
 } from "lucide-react";
 
 import AddToCartButton from "@/app/components/products/AddToCartButton";
 import EmptyState from "@/app/components/products/EmptyState";
+import ProductReviews from "@/app/components/reviews/ProductReviews";
+import StarsRating from "@/app/components/reviews/StarsRating";
 import { Button } from "@/app/components/ui/button";
 import { apiGet } from "@/lib/api-client";
 import { formatFileSize, formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-function StarsRating({ rating }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="flex" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <Star
-            key={star}
-            className={cn(
-              "h-4 w-4",
-              rating >= star - 0.25
-                ? "fill-amber-400 text-amber-400"
-                : "fill-ink/10 text-ink/20"
-            )}
-          />
-        ))}
-      </span>
-      <span className="text-sm font-bold text-ink">
-        {Number(rating).toFixed(1)}
-      </span>
-    </span>
-  );
-}
 
 function ProductDetailsContent({ id }) {
   const [retryNonce, setRetryNonce] = useState(0);
@@ -103,6 +80,30 @@ function ProductDetailsContent({ id }) {
       controller.abort();
     };
   }, [id, requestKey]);
+
+  // After a review mutation, re-read the product so the header
+  // averageRating/reviewCount reflect the server-recomputed values.
+  const refreshProductRating = async () => {
+    try {
+      const data = await apiGet(`/products/${encodeURIComponent(id)}`);
+      if (!data || typeof data !== "object") return;
+      setResult((prev) =>
+        prev.product
+          ? {
+              ...prev,
+              product: {
+                ...prev.product,
+                averageRating: data.averageRating ?? prev.product.averageRating,
+                reviewCount: data.reviewCount ?? prev.product.reviewCount,
+              },
+            }
+          : prev
+      );
+    } catch {
+      // The review mutation itself already succeeded; a failed
+      // header refresh only delays the aggregate display update.
+    }
+  };
 
   if (!isCurrent) {
     return (
@@ -263,7 +264,15 @@ function ProductDetailsContent({ id }) {
               )}
             </span>
             {product.averageRating > 0 ? (
-              <StarsRating rating={product.averageRating} />
+              <span className="inline-flex items-center gap-2">
+                <StarsRating rating={product.averageRating} showValue />
+                {(product.reviewCount ?? 0) > 0 && (
+                  <span className="text-sm font-medium text-ink/50">
+                    ({product.reviewCount}{" "}
+                    {product.reviewCount === 1 ? "review" : "reviews"})
+                  </span>
+                )}
+              </span>
             ) : (
               <span className="text-sm font-medium text-ink/45">No ratings yet</span>
             )}
@@ -351,11 +360,13 @@ function ProductDetailsContent({ id }) {
 
         <div className="rounded-2xl border border-ink/10 bg-white p-6 sm:p-8">
           <h2 className="text-xl font-extrabold tracking-tight text-ink">Reviews</h2>
-          <EmptyState
-            icon={MessageSquare}
-            title="No reviews yet"
-            description="Reviews from verified buyers will appear here once they are available."
-          />
+          <div className="mt-5">
+            <ProductReviews
+              productId={product.id || id}
+              product={product}
+              onProductRefresh={refreshProductRating}
+            />
+          </div>
         </div>
       </div>
     </section>
