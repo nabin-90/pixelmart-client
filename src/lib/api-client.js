@@ -30,7 +30,10 @@ export async function getAuthToken() {
   return data.token;
 }
 
-async function request(path, { method = "GET", body, auth = false, signal } = {}) {
+async function request(
+  path,
+  { method = "GET", body, auth = false, signal, meta = false } = {}
+) {
   const headers = {};
   const isFormData =
     typeof FormData !== "undefined" && body instanceof FormData;
@@ -73,11 +76,24 @@ async function request(path, { method = "GET", body, auth = false, signal } = {}
   }
 
   // Backend success envelope: { success, message, data }.
-  return payload && "data" in payload ? payload.data : payload;
+  const data = payload && "data" in payload ? payload.data : payload;
+  // Metadata-aware callers (paginated lists) also receive the
+  // envelope's sibling pagination object when present.
+  return meta ? { data, pagination: payload?.pagination ?? null } : data;
 }
 
 export function apiGet(path, options = {}) {
   return request(path, { ...options, method: "GET" });
+}
+
+/**
+ * Like apiGet, but resolves to { data, pagination } so paginated
+ * endpoints (products, admin users) can drive pager controls from
+ * the server's sibling pagination metadata. Existing apiGet
+ * consumers are unaffected.
+ */
+export function apiGetWithPagination(path, options = {}) {
+  return request(path, { ...options, method: "GET", meta: true });
 }
 
 export function apiPost(path, body, options = {}) {

@@ -16,10 +16,12 @@ import ProductGrid from "@/app/components/products/ProductGrid";
 import ProductSearch from "@/app/components/products/ProductSearch";
 import { ProductGridSkeleton } from "@/app/components/products/LoadingSkeleton";
 import { Button } from "@/app/components/ui/button";
-import { apiGet } from "@/lib/api-client";
+import PaginationControls from "@/app/components/ui/PaginationControls";
+import { apiGet, apiGetWithPagination } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 const FILTER_KEYS = ["category", "categoryId", "minPrice", "maxPrice", "minRating", "fileType", "sort"];
+const PAGE_SIZE = 12;
 
 function ExploreContent() {
   const router = useRouter();
@@ -39,10 +41,25 @@ function ExploreContent() {
   const [categories, setCategories] = useState([]);
   const [retryNonce, setRetryNonce] = useState(0);
   const [showFilters, setShowFilters] = useState(false);
+
+  // Page lives in the URL (?page=); anything invalid falls back to 1
+  // and the fixed PAGE_SIZE is always sent explicitly.
+  const rawPage = Number.parseInt(searchParams.get("page") || "", 10);
+  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const apiParams = new URLSearchParams(paramsKey);
+  apiParams.set("page", String(page));
+  apiParams.set("size", String(PAGE_SIZE));
+  const apiQuery = apiParams.toString();
+
   // Result is keyed to the request that produced it, so stale data is
   // detectable without synchronously setting state in an effect.
-  const [result, setResult] = useState({ key: null, products: null, error: "" });
-  const requestKey = `${paramsKey}#${retryNonce}`;
+  const [result, setResult] = useState({
+    key: null,
+    products: null,
+    pagination: null,
+    error: "",
+  });
+  const requestKey = `${apiQuery}#${retryNonce}`;
   const isCurrent = result.key === requestKey;
   const isInitialLoading =
     !isCurrent && result.products === null;
@@ -61,12 +78,17 @@ function ExploreContent() {
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    apiGet(`/products${paramsKey ? `?${paramsKey}` : ""}`, {
+    apiGetWithPagination(`/products?${apiQuery}`, {
       signal: controller.signal,
     })
-      .then((data) => {
+      .then(({ data, pagination }) => {
         if (!cancelled) {
-          setResult({ key: requestKey, products: Array.isArray(data) ? data : [], error: "" });
+          setResult({
+            key: requestKey,
+            products: Array.isArray(data) ? data : [],
+            pagination: pagination || null,
+            error: "",
+          });
         }
       })
       .catch((err) => {
@@ -74,6 +96,7 @@ function ExploreContent() {
           setResult({
             key: requestKey,
             products: null,
+            pagination: null,
             error: err?.message || "Could not load products. Please try again.",
           });
         }
@@ -82,7 +105,7 @@ function ExploreContent() {
       cancelled = true;
       controller.abort();
     };
-  }, [paramsKey, requestKey]);
+  }, [apiQuery, requestKey]);
 
   const buildUrl = (updates) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -94,7 +117,10 @@ function ExploreContent() {
     router.push(qs ? `/products?${qs}` : "/products", { scroll: false });
   };
 
-  const handleSearch = (value) => buildUrl({ search: value || null });
+  // Every search/filter/sort change resets pagination to page 1
+  // (page param removed => server default page 1).
+  const handleSearch = (value) =>
+    buildUrl({ search: value || null, page: null });
 
   const handleApplyFilters = ({ category, sort, minPrice, maxPrice, minRating, fileType }) => {
     buildUrl({
@@ -105,17 +131,30 @@ function ExploreContent() {
       maxPrice: maxPrice || null,
       minRating: minRating || null,
       fileType: fileType || null,
+      page: null,
     });
     setShowFilters(false);
   };
 
   const handleResetFilters = () => {
     const updates = Object.fromEntries(FILTER_KEYS.map((key) => [key, null]));
-    buildUrl(updates);
+    buildUrl({ ...updates, page: null });
   };
 
-  const hasActiveFilters = FILTER_KEYS.some((key) => searchParams.has(key));
+  const handlePageChange = (nextPage) => {
+    buildUrl({ page: nextPage > 1 ? String(nextPage) : null });
+  };
+
+  const hasActiveFilters =
+    FILTER_KEYS.some((key) => searchParams.has(key)) || page > 1;
   const showError = isCurrent && result.error;
+  const pagination = isCurrent ? result.pagination : null;
+  const totalPages = pagination?.totalPages ?? 0;
+  const isOutOfRangePage =
+    isCurrent &&
+    pagination &&
+    pagination.totalCount > 0 &&
+    page > totalPages;
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 pt-10 pb-20 sm:px-6 lg:px-8">
@@ -185,6 +224,26 @@ function ExploreContent() {
             </div>
           ) : isInitialLoading ? (
             <ProductGridSkeleton count={6} />
+          ) : isOutOfRangePage ? (
+            <div className="rounded-2xl border border-ink/10 bg-white">
+              <EmptyState
+                icon={PackageSearch}
+                title="That page doesn't exist"
+                description={`There are ${pagination.totalCount} matching ${
+                  pagination.totalCount === 1 ? "product" : "products"
+                } across ${totalPages} ${
+                  totalPages === 1 ? "page" : "pages"
+                }. Head back to the first page.`}
+              >
+                <Button
+                  type="button"
+                  onClick={() => handlePageChange(1)}
+                  className="h-11 rounded-full px-6 font-bold"
+                >
+                  Go to page 1
+                </Button>
+              </EmptyState>
+            </div>
           ) : result.products && result.products.length === 0 ? (
             <div className="rounded-2xl border border-ink/10 bg-white">
               <EmptyState
@@ -221,8 +280,19 @@ function ExploreContent() {
           ) : (
             <>
               <p className="mb-4 text-sm font-medium text-ink/55" aria-live="polite">
-                {result.products?.length}{" "}
-                {result.products?.length === 1 ? "product" : "products"}
+                {pagination
+                  ? `Showing ${
+                      pagination.totalCount === 0
+                        ? 0
+                        : (pagination.page - 1) * pagination.pageSize + 1
+                    }–${Math.min(
+                      pagination.page * pagination.pageSize,
+                      pagination.totalCount
+                    )} of ${pagination.totalCount} ${
+                      pagination.totalCount === 1 ? "product" : "products"
+                    }`
+                  : `${result.products?.length}{" "}
+                {result.products?.length === 1 ? "product" : "products"}`}
                 {values.search && (
                   <>
                     {" "}
@@ -239,6 +309,15 @@ function ExploreContent() {
               >
                 <ProductGrid products={result.products || []} />
               </div>
+              {result.pagination && (
+                <PaginationControls
+                  page={result.pagination.page}
+                  totalPages={result.pagination.totalPages}
+                  onPageChange={handlePageChange}
+                  disabled={!isCurrent}
+                  ariaLabel="Product pages"
+                />
+              )}
             </>
           )}
         </div>

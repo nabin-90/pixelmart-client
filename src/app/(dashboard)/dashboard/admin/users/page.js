@@ -21,23 +21,33 @@ import ConfirmStatusDialog from "@/app/components/users/ConfirmStatusDialog";
 import UserDetailsDialog from "@/app/components/users/UserDetailsDialog";
 import { RoleBadge, UserStatusBadge } from "@/app/components/users/UserBadges";
 import { Button } from "@/app/components/ui/button";
+import PaginationControls from "@/app/components/ui/PaginationControls";
 import { Input } from "@/app/components/ui/input";
 import { useSession } from "@/lib/auth-client";
-import { apiGet, apiPatch } from "@/lib/api-client";
+import { apiGet, apiGetWithPagination, apiPatch } from "@/lib/api-client";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+
+const PAGE_SIZE = 12;
+// While searching, walk every server page (50 at a time) so the
+// client-side name/email filter always runs over ALL users — a
+// page-local filter would hide matches and misreport counts.
+const SEARCH_PAGE_SIZE = 50;
 
 export default function AdminUsersPage() {
   const { data: session } = useSession();
   const currentUserId = session?.user?.id ?? null;
 
   const [nonce, setNonce] = useState(0);
+  const [page, setPage] = useState(1);
   const [result, setResult] = useState({
     key: null,
     users: null,
+    pagination: null,
     error: null,
   });
   const [search, setSearch] = useState("");
+  const isSearching = search.trim().length > 0;
 
   const [actingId, setActingId] = useState(null);
   const [detailsUser, setDetailsUser] = useState(null);
@@ -46,7 +56,9 @@ export default function AdminUsersPage() {
   const [statusTarget, setStatusTarget] = useState(null);
   const detailsRequestRef = useRef(0);
 
-  const requestKey = `admin-users#${nonce}`;
+  const requestKey = isSearching
+    ? `admin-users-search#${nonce}`
+    : `admin-users-p${page}#${nonce}`;
   const isCurrent = result.key === requestKey;
   const isInitialLoading =
     !isCurrent && result.users === null;
@@ -54,14 +66,38 @@ export default function AdminUsersPage() {
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
-    apiGet("/admin/users", { auth: true, signal: controller.signal })
-      .then((data) => {
+
+    const loadPage = async () => {
+      const { data, pagination } = await apiGetWithPagination(
+        `/admin/users?page=${page}&size=${PAGE_SIZE}`,
+        { auth: true, signal: controller.signal }
+      );
+      return {
+        users: Array.isArray(data) ? data : [],
+        pagination: pagination || null,
+      };
+    };
+
+    const loadAllPages = async () => {
+      const all = [];
+      let nextPage = 1;
+      let totalPages = 1;
+      while (nextPage <= totalPages) {
+        const { data, pagination } = await apiGetWithPagination(
+          `/admin/users?page=${nextPage}&size=${SEARCH_PAGE_SIZE}`,
+          { auth: true, signal: controller.signal }
+        );
+        if (Array.isArray(data)) all.push(...data);
+        totalPages = pagination?.totalPages ?? 1;
+        nextPage += 1;
+      }
+      return { users: all, pagination: null };
+    };
+
+    (isSearching ? loadAllPages() : loadPage())
+      .then(({ users: loaded, pagination }) => {
         if (!cancelled) {
-          setResult({
-            key: requestKey,
-            users: Array.isArray(data) ? data : [],
-            error: null,
-          });
+          setResult({ key: requestKey, users: loaded, pagination, error: null });
         }
       })
       .catch((err) => {
@@ -69,6 +105,7 @@ export default function AdminUsersPage() {
           setResult({
             key: requestKey,
             users: null,
+            pagination: null,
             error: {
               status: err?.status ?? 0,
               message: err?.message || "Could not load users.",
@@ -80,11 +117,14 @@ export default function AdminUsersPage() {
       cancelled = true;
       controller.abort();
     };
-  }, [requestKey]);
+  }, [requestKey, isSearching, page]);
 
   const refresh = () => setNonce((n) => n + 1);
 
   const users = useMemo(() => result.users || [], [result.users]);
+  // Search mode: `users` holds EVERY user (all server pages), so
+  // this filter is global; results are then sliced to the current
+  // client page. Browse mode: `users` is the server page itself.
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (!query) return users;
@@ -94,6 +134,29 @@ export default function AdminUsersPage() {
         (user.email || "").toLowerCase().includes(query)
     );
   }, [users, search]);
+
+  const visibleUsers = isSearching
+    ? filteredUsers.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : filteredUsers;
+
+  const serverPagination = isCurrent ? result.pagination : null;
+  const effectiveTotalCount = isSearching
+    ? filteredUsers.length
+    : (serverPagination?.totalCount ?? users.length);
+  const effectiveTotalPages = isSearching
+    ? Math.ceil(filteredUsers.length / PAGE_SIZE)
+    : (serverPagination?.totalPages ?? 0);
+  const isOutOfRangePage =
+    !isSearching &&
+    isCurrent &&
+    serverPagination &&
+    serverPagination.totalCount > 0 &&
+    page > serverPagination.totalPages;
+
+  const handleSearchChange = (value) => {
+    setSearch(value);
+    setPage(1);
+  };
 
   const isSelf = (user) => user.id === currentUserId;
 
@@ -271,14 +334,14 @@ export default function AdminUsersPage() {
           id="admin-user-search"
           type="search"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="Search by name or email…"
           className="h-12 rounded-full border-ink/15 bg-white pr-11 pl-12 shadow-sm focus-visible:border-primary focus-visible:ring-primary/25"
         />
         {hasSearch && (
           <button
             type="button"
-            onClick={() => setSearch("")}
+            onClick={() => handleSearchChange("")}
             aria-label="Clear search"
             className="absolute top-1/2 right-3 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
           >
@@ -315,6 +378,22 @@ export default function AdminUsersPage() {
               )}
             </EmptyState>
           </div>
+        ) : isOutOfRangePage ? (
+          <div className="rounded-2xl border border-ink/10 bg-white">
+            <EmptyState
+              icon={Users}
+              title="That page doesn't exist"
+              description={`There are ${serverPagination.totalCount} users across ${effectiveTotalPages} pages. Head back to the first page.`}
+            >
+              <Button
+                type="button"
+                onClick={() => setPage(1)}
+                className="h-11 rounded-full px-6 font-bold"
+              >
+                Go to page 1
+              </Button>
+            </EmptyState>
+          </div>
         ) : users.length === 0 ? (
           <div className="rounded-2xl border border-ink/10 bg-white">
             <EmptyState
@@ -333,7 +412,7 @@ export default function AdminUsersPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setSearch("")}
+                onClick={() => handleSearchChange("")}
                 className="h-11 rounded-full px-6 font-semibold"
               >
                 Clear search
@@ -345,6 +424,28 @@ export default function AdminUsersPage() {
             aria-busy={!isCurrent}
             className={!isCurrent ? "opacity-60 transition-opacity" : ""}
           >
+            <p className="mb-4 text-sm font-medium text-ink/55" aria-live="polite">
+              {isSearching ? (
+                <>
+                  {effectiveTotalCount}{" "}
+                  {effectiveTotalCount === 1 ? "matching user" : "matching users"}{" "}
+                  for “<span className="font-semibold text-ink">{search.trim()}</span>”
+                  {!isCurrent && " — updating…"}
+                </>
+              ) : (
+                <>
+                  Showing{" "}
+                  {effectiveTotalCount === 0
+                    ? 0
+                    : (page - 1) * PAGE_SIZE + 1}
+                  –
+                  {Math.min(page * PAGE_SIZE, effectiveTotalCount)} of{" "}
+                  {effectiveTotalCount}{" "}
+                  {effectiveTotalCount === 1 ? "user" : "users"}
+                  {!isCurrent && " — updating…"}
+                </>
+              )}
+            </p>
             <div className="hidden overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:block">
               <table className="w-full text-left text-sm">
                 <thead>
@@ -357,7 +458,7 @@ export default function AdminUsersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredUsers.map((user) => (
+                  {visibleUsers.map((user) => (
                     <tr key={user.id} className="border-b border-ink/8 last:border-0">
                       <td className="px-5 py-3.5">{identityLines(user)}</td>
                       <td className="px-5 py-3.5">
@@ -377,7 +478,7 @@ export default function AdminUsersPage() {
             </div>
 
             <div className="space-y-3 lg:hidden">
-              {filteredUsers.map((user) => (
+              {visibleUsers.map((user) => (
                 <article
                   key={user.id}
                   className="rounded-2xl border border-ink/10 bg-white p-4 shadow-sm"
@@ -398,6 +499,14 @@ export default function AdminUsersPage() {
                 </article>
               ))}
             </div>
+
+            <PaginationControls
+              page={page}
+              totalPages={effectiveTotalPages}
+              onPageChange={setPage}
+              disabled={!isCurrent}
+              ariaLabel="User pages"
+            />
           </div>
         )}
       </div>
