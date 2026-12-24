@@ -16,6 +16,17 @@ const nextConfig = {
       },
     },
   },
+  // Assignment-required Buyer Purchases URL → the existing Buyer
+  // Orders implementation (no duplicated page or logic).
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/buyer/purchases",
+        destination: "/dashboard/buyer/orders",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
