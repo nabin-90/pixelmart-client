@@ -44,6 +44,7 @@ const DASHBOARD_NAVIGATION = {
       label: "Seller Applications",
       href: "/dashboard/admin/seller-applications",
     },
+    { id: "sellers", label: "Sellers", href: "/dashboard/admin/sellers" },
     { id: "reviews", label: "Review Moderation", href: "/dashboard/admin/reviews" },
     { id: "orders", label: "Orders", href: "/dashboard/admin/orders" },
     { id: "payments", label: "Payments", href: "/dashboard/admin/payments" },
