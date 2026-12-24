@@ -267,7 +267,7 @@ export default function AdminProductsPage() {
           </div>
         ) : (
           <div aria-busy={!isCurrent} className={!isCurrent ? "opacity-60 transition-opacity" : ""}>
-            <div className="hidden overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:block">
+            <div className="hidden overflow-x-auto rounded-2xl border border-ink/10 bg-white shadow-sm lg:block">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b border-ink/10 bg-sand/60 text-xs font-bold tracking-wide text-ink/55 uppercase">
@@ -341,7 +341,7 @@ export default function AdminProductsPage() {
             aria-modal="true"
             aria-labelledby="reject-title"
             aria-describedby="reject-description"
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
             onClick={(event) => event.stopPropagation()}
           >
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-700">

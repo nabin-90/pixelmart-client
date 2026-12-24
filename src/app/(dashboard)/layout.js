@@ -221,7 +221,7 @@ export default function DashboardLayout({ children }) {
             <Logo />
           </Link>
         </div>
-        <div className="px-4 pt-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4">
           <DashboardNav items={navItems} pathname={pathname || ""} />
         </div>
         <div className="mt-auto space-y-4 border-t border-border px-5 py-5">

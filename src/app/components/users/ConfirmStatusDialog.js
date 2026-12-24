@@ -47,7 +47,7 @@ export default function ConfirmStatusDialog({
         aria-modal="true"
         aria-labelledby="confirm-status-title"
         aria-describedby="confirm-status-description"
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
         onClick={(event) => event.stopPropagation()}
       >
         <span
