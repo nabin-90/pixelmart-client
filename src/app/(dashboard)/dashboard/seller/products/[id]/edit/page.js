@@ -1,17 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Info, RotateCcw, SearchX, TriangleAlert, Upload } from "lucide-react";
 import { toast } from "sonner";
 
+import ChunkedUploadProgress from "@/app/components/products/ChunkedUploadProgress";
 import DigitalFileField from "@/app/components/products/DigitalFileField";
 import EmptyState from "@/app/components/products/EmptyState";
 import ProductForm from "@/app/components/products/ProductForm";
 import ProductStatusBadge from "@/app/components/products/ProductStatusBadge";
 import { Button } from "@/app/components/ui/button";
-import { apiGet, apiPatch, apiUpload } from "@/lib/api-client";
+import { apiGet, apiPatch } from "@/lib/api-client";
+import {
+  abortSavedProductUpload,
+  uploadProductFile,
+} from "@/lib/chunked-upload-client";
+import { isInterruptedProgress } from "@/lib/chunked-upload.mjs";
 import { formatDate, formatFileSize } from "@/lib/format";
 
 function toFormValues(product) {
@@ -118,28 +124,42 @@ export default function EditProductPage() {
   const [replacementFile, setReplacementFile] = useState(null);
   const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [fileUploadError, setFileUploadError] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const uploadAbortRef = useRef(null);
 
   const handleUploadFile = async () => {
     if (isUploadingFile || !replacementFile) return;
     setFileUploadError("");
     setIsUploadingFile(true);
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
     try {
-      const formData = new FormData();
-      formData.append("file", replacementFile);
-      await apiUpload(`/seller/products/${encodeURIComponent(id)}/file`, formData, {
-        auth: true,
+      await uploadProductFile(id, replacementFile, {
+        signal: controller.signal,
+        onProgress: setUploadProgress,
       });
       toast.success("Digital file uploaded. Product is pending review again.");
       setReplacementFile(null);
       setProductRetryNonce((n) => n + 1);
     } catch (err) {
-      const message =
-        err?.message || "Could not upload this file. Please try again.";
-      setFileUploadError(message);
-      toast.error(message);
+      if (err?.name === "AbortError") {
+        setFileUploadError("Upload cancelled. Your current file is unchanged.");
+      } else {
+        const message =
+          err?.message || "Could not upload this file. Please try again.";
+        setFileUploadError(message);
+        toast.error(message);
+      }
     } finally {
+      uploadAbortRef.current = null;
       setIsUploadingFile(false);
     }
+  };
+
+  const handleAbortUpload = async () => {
+    uploadAbortRef.current?.abort();
+    await abortSavedProductUpload(id).catch(() => {});
+    setUploadProgress(null);
   };
 
   const handleUpdate = async (payload) => {
@@ -198,6 +218,7 @@ export default function EditProductPage() {
   }
 
   const product = productResult.product;
+  const uploadInterrupted = isInterruptedProgress(uploadProgress);
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -300,6 +321,7 @@ export default function EditProductPage() {
               onFileChange={(file) => {
                 setReplacementFile(file);
                 setFileUploadError("");
+                setUploadProgress(null);
               }}
             />
           </div>
@@ -313,6 +335,11 @@ export default function EditProductPage() {
             </div>
           )}
 
+          <ChunkedUploadProgress
+            progress={uploadProgress}
+            onAbort={handleAbortUpload}
+          />
+
           <div className="mt-5">
             <Button
               type="button"
@@ -325,7 +352,11 @@ export default function EditProductPage() {
               ) : (
                 <>
                   <Upload className="h-4 w-4" aria-hidden="true" />
-                  {product.digitalFile ? "Upload replacement" : "Upload file"}
+                  {uploadInterrupted
+                    ? "Resume upload"
+                    : product.digitalFile
+                      ? "Upload replacement"
+                      : "Upload file"}
                 </>
               )}
             </Button>

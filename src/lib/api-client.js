@@ -37,7 +37,12 @@ async function request(
   const headers = {};
   const isFormData =
     typeof FormData !== "undefined" && body instanceof FormData;
-  if (body !== undefined && !isFormData) headers["Content-Type"] = "application/json";
+  const isRawBlob = typeof Blob !== "undefined" && body instanceof Blob;
+  if (body !== undefined && isRawBlob) {
+    headers["Content-Type"] = "application/octet-stream";
+  } else if (body !== undefined && !isFormData) {
+    headers["Content-Type"] = "application/json";
+  }
   if (auth) {
     headers.Authorization = `Bearer ${await getAuthToken()}`;
   }
@@ -47,7 +52,12 @@ async function request(
     res = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? (isFormData ? body : JSON.stringify(body)) : undefined,
+      body:
+        body !== undefined
+          ? isFormData || isRawBlob
+            ? body
+            : JSON.stringify(body)
+          : undefined,
       signal,
     });
   } catch (err) {
@@ -114,6 +124,15 @@ export function apiDelete(path, options = {}) {
  */
 export function apiUpload(path, formData, options = {}) {
   return request(path, { ...options, method: "POST", body: formData });
+}
+
+/**
+ * Raw binary chunk PUT (application/octet-stream) for chunked
+ * digital-file uploads. Same Bearer-token handling as every other
+ * authenticated request; the JWT is never persisted by this client.
+ */
+export function apiPutChunk(path, blob, options = {}) {
+  return request(path, { ...options, method: "PUT", body: blob });
 }
 
 /**

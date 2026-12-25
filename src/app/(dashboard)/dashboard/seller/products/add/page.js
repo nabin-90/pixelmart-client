@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Info, RotateCcw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
+import ChunkedUploadProgress from "@/app/components/products/ChunkedUploadProgress";
 import DigitalFileField from "@/app/components/products/DigitalFileField";
 import ProductForm from "@/app/components/products/ProductForm";
 import { Button } from "@/app/components/ui/button";
-import { apiGet, apiPost, apiUpload } from "@/lib/api-client";
+import { apiGet, apiPost } from "@/lib/api-client";
+import {
+  abortSavedProductUpload,
+  uploadProductFile,
+} from "@/lib/chunked-upload-client";
+import { isInterruptedProgress } from "@/lib/chunked-upload.mjs";
 
 export default function AddProductPage() {
   const router = useRouter();
@@ -55,13 +61,34 @@ export default function AddProductPage() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [createdProductId, setCreatedProductId] = useState(null);
   const [uploadNotice, setUploadNotice] = useState("");
+  const [uploadProgress, setUploadProgress] = useState(null);
+  const uploadAbortRef = useRef(null);
+  const uploadProductIdRef = useRef(null);
 
   const uploadDigitalFile = async (productId, file) => {
-    const formData = new FormData();
-    formData.append("file", file);
-    await apiUpload(`/seller/products/${productId}/file`, formData, {
-      auth: true,
-    });
+    uploadProductIdRef.current = productId;
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    try {
+      await uploadProductFile(productId, file, {
+        signal: controller.signal,
+        onProgress: setUploadProgress,
+      });
+    } finally {
+      uploadAbortRef.current = null;
+    }
+  };
+
+  const handleAbortUpload = async () => {
+    uploadAbortRef.current?.abort();
+    const productId = uploadProductIdRef.current;
+    if (productId) {
+      await abortSavedProductUpload(productId).catch(() => {});
+    }
+    setUploadProgress(null);
+    setUploadNotice(
+      "Upload cancelled. Your product (if already created) is saved without a file — submit again to upload."
+    );
   };
 
   const handleCreate = async (payload) => {
@@ -92,7 +119,11 @@ export default function AddProductPage() {
       const message =
         err?.message || "The digital file could not be uploaded.";
       setUploadNotice(
-        `Your product was created, but its digital file didn't upload: ${message} Choose the file again if needed and submit again — no duplicate product will be created.`
+        `Your product was created, but its digital file didn't upload: ${message} ${
+          err?.uploadInterrupted
+            ? "Your uploaded chunks are saved — choose Resume upload to continue from where it stopped. No duplicate product will be created."
+            : "Choose the file again if needed and submit again — no duplicate product will be created."
+        }`
       );
       toast.error("Product created, but the file upload failed.");
       return;
@@ -121,6 +152,15 @@ export default function AddProductPage() {
             public listing assets.
           </p>
         </div>
+
+        {uploadProgress && (
+          <div className="mt-5 rounded-2xl border border-ink/10 bg-white p-4 shadow-sm">
+            <ChunkedUploadProgress
+              progress={uploadProgress}
+              onAbort={handleAbortUpload}
+            />
+          </div>
+        )}
 
         {uploadNotice && (
           <div
@@ -187,7 +227,13 @@ export default function AddProductPage() {
           <div className="mt-8 rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7">
             <ProductForm
               categories={categoriesState.categories}
-              submitLabel={createdProductId ? "Retry file upload" : "Submit for Review"}
+              submitLabel={
+                createdProductId
+                  ? isInterruptedProgress(uploadProgress)
+                    ? "Resume upload"
+                    : "Retry file upload"
+                  : "Submit for Review"
+              }
               submittingLabel="Submitting…"
               onSubmit={handleCreate}
               digitalFileSlot={
@@ -197,6 +243,7 @@ export default function AddProductPage() {
                   onFileChange={(file) => {
                     setSelectedFile(file);
                     setUploadNotice("");
+                    setUploadProgress(null);
                   }}
                 />
               }

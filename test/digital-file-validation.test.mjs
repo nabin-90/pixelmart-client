@@ -36,6 +36,48 @@ describe("digital file selection validation (client mirror of server allowlist)"
       getDigitalFileError(file("kit.zip", "text/plain")),
       /does not match/i
     );
+    assert.match(
+      getDigitalFileError(file("doc.pdf", "application/zip")),
+      /does not match/i
+    );
+  });
+
+  it("accepts browser-reported ZIP MIME aliases (Windows Chrome)", () => {
+    assert.equal(
+      getDigitalFileError(file("kit.zip", "application/x-zip-compressed")),
+      null
+    );
+    assert.equal(
+      getDigitalFileError(file("kit.zip", "application/octet-stream")),
+      null
+    );
+    assert.equal(getDigitalFileError(file("kit.zip", "")), null);
+    assert.equal(
+      getDigitalFileError(file("kit.ZIP", "application/zip")),
+      null
+    );
+  });
+
+  it("accepts generic octet-stream for other allowlisted extensions", () => {
+    assert.equal(
+      getDigitalFileError(file("clip.mp4", "application/octet-stream")),
+      null
+    );
+    assert.equal(
+      getDigitalFileError(file("book.epub", "application/octet-stream")),
+      null
+    );
+  });
+
+  it("normalizes MIME case and parameters before comparing", () => {
+    assert.equal(
+      getDigitalFileError(file("kit.zip", " Application/ZIP ")),
+      null
+    );
+    assert.equal(
+      getDigitalFileError(file("kit.zip", "application/x-zip-compressed; charset=binary")),
+      null
+    );
   });
 
   it("rejects files over the 100 MB cap", () => {

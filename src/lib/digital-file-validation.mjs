@@ -24,6 +24,39 @@ export const DIGITAL_FILE_ACCEPT = Object.keys(
   DIGITAL_FILE_TYPES_BY_EXTENSION
 ).join(",");
 
+/**
+ * Browser-reported MIME aliases that are equivalent to the
+ * canonical type for an extension. Windows Chrome reports ZIP
+ * files as `application/x-zip-compressed`; the generic
+ * `application/octet-stream` (and empty type) means the browser
+ * could not determine a type, so the extension governs and the
+ * server's signature checks remain authoritative. Concrete
+ * mismatches (e.g. text/plain for .zip) are still rejected.
+ */
+const MIME_ALIASES_BY_EXTENSION = {
+  ".zip": ["application/x-zip-compressed"],
+};
+
+const GENERIC_MIME_TYPE = "application/octet-stream";
+
+/** Normalize a browser MIME value: trim, lowercase, drop parameters. */
+export function normalizeMimeType(raw) {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .split(";")[0]
+    .trim();
+}
+
+export function isCompatibleMimeType(extension, rawMimeType) {
+  const canonicalMime = DIGITAL_FILE_TYPES_BY_EXTENSION[extension];
+  if (!canonicalMime) return false;
+  const mime = normalizeMimeType(rawMimeType);
+  if (!mime) return true;
+  if (mime === canonicalMime || mime === GENERIC_MIME_TYPE) return true;
+  return (MIME_ALIASES_BY_EXTENSION[extension] || []).includes(mime);
+}
+
 export function digitalFileExtension(name) {
   const lower = String(name || "").toLowerCase();
   const dot = lower.lastIndexOf(".");
@@ -46,7 +79,7 @@ export function getDigitalFileError(file) {
   if (!canonicalMime) {
     return "Unsupported file type. Allowed: ZIP, EPUB, PDF, PNG, JPG, GIF, WEBP, TXT, MP4.";
   }
-  if (file.type && file.type !== canonicalMime) {
+  if (!isCompatibleMimeType(extension, file.type)) {
     return "File type does not match its extension.";
   }
   return null;
