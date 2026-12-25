@@ -1,4 +1,5 @@
 import { MongoClient } from "mongodb";
+import { attachDatabasePool } from "@vercel/functions";
 
 /**
  * Server-only MongoDB connection helper.
@@ -10,7 +11,23 @@ import { MongoClient } from "mongodb";
  * - in development it is cached on `globalThis` so hot reloads do not
  *   leak a new client/connection pool on every reload;
  * - in production a single module-level instance is reused.
+ *
+ * `attachDatabasePool` (Vercel's supported pool lifecycle hook) is
+ * registered exactly once, immediately after creating the shared
+ * client: on Vercel it holds the function instance until idle
+ * connections (maxIdleTimeMS) are released, instead of the runtime
+ * freezing instances around a live pool; outside Vercel it is a
+ * safe no-op. The client is never closed by request code.
  */
+
+function createMongoClient(uri) {
+  const client = new MongoClient(uri, {
+    maxIdleTimeMS: 5000,
+    minPoolSize: 0,
+  });
+  attachDatabasePool(client);
+  return client;
+}
 
 const globalForMongo = globalThis;
 
@@ -31,13 +48,13 @@ function getMongoUri() {
 export function getMongoClient() {
   if (process.env.NODE_ENV === "production") {
     if (!cachedClient) {
-      cachedClient = new MongoClient(getMongoUri());
+      cachedClient = createMongoClient(getMongoUri());
     }
     return cachedClient;
   }
 
   if (!globalForMongo.__pixelMartMongoClient) {
-    globalForMongo.__pixelMartMongoClient = new MongoClient(getMongoUri());
+    globalForMongo.__pixelMartMongoClient = createMongoClient(getMongoUri());
   }
   return globalForMongo.__pixelMartMongoClient;
 }
