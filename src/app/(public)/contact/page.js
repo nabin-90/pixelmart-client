@@ -67,7 +67,10 @@ export default function ContactPage() {
               will never ask for them.
             </p>
             <div className="mt-5">
-              <Button asChild className="h-11 rounded-full px-6 font-bold shadow-sm">
+              <Button
+                asChild
+                className="h-11 rounded-full px-6 font-bold text-white! shadow-sm hover:text-white!"
+              >
                 <a href={`mailto:${contactEmail}`}>Email PixelMart</a>
               </Button>
             </div>
