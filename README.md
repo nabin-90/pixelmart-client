@@ -4,8 +4,7 @@ The web frontend for **PixelMart**, a marketplace for digital products —
 website templates, UI kits, source code, graphics, ebooks, and presentation
 templates created by independent sellers.
 
-> **Live URL:** coming soon — this placeholder will be replaced once the
-> project is deployed. No production URL exists yet.
+> **Live URL:** https://pixelmart-client-taupe.vercel.app
 
 ## Repositories
 
