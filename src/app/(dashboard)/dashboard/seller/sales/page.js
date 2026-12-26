@@ -150,7 +150,7 @@ export default function SellerSalesPage() {
         server-calculated from paid order snapshots (10% commission, 90% net).
       </p>
 
-      <div className="mt-4 hidden overflow-hidden rounded-2xl border border-ink/10 bg-white shadow-sm lg:block">
+      <div className="mt-4 hidden overflow-x-auto rounded-2xl border border-ink/10 bg-white shadow-sm lg:block">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-ink/10 bg-sand/60 text-xs font-bold tracking-wide text-ink/55 uppercase">
