@@ -19,12 +19,14 @@ import { Button } from "@/app/components/ui/button";
 import { Input } from "@/app/components/ui/input";
 import Reveal from "@/app/components/ui/Reveal";
 
-const QUICK_SEARCHES = [
-  "UI kits",
-  "Website templates",
-  "Code packages",
-  "Graphics",
-  "Ebooks",
+// Popular category shortcuts: each links to the marketplace with
+// the canonical category slug filter active (not a text search).
+const POPULAR_CATEGORIES = [
+  { label: "UI Kits", slug: "ui-kits" },
+  { label: "Website Templates", slug: "website-templates" },
+  { label: "Source Code", slug: "source-code" },
+  { label: "Graphics", slug: "graphics" },
+  { label: "Ebooks", slug: "ebooks" },
 ];
 
 function BrowserMock() {
@@ -231,13 +233,13 @@ export default function Hero() {
           <Reveal delay={0.32}>
             <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-ink/55">
               <span className="font-semibold">Popular:</span>
-              {QUICK_SEARCHES.map((term) => (
+              {POPULAR_CATEGORIES.map(({ label, slug }) => (
                 <Link
-                  key={term}
-                  href={`/products?search=${encodeURIComponent(term)}`}
+                  key={slug}
+                  href={`/products?category=${encodeURIComponent(slug)}`}
                   className="rounded-full bg-ink/5 px-3 py-1 font-medium text-ink/70 transition-colors hover:bg-lime-pop/60 hover:text-ink"
                 >
-                  {term}
+                  {label}
                 </Link>
               ))}
             </div>
