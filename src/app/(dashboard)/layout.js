@@ -198,13 +198,16 @@ export default function DashboardLayout({ children }) {
       variant="outline"
       onClick={handleSignOut}
       disabled={isSigningOut}
+      aria-label={isSigningOut ? "Signing out" : "Logout"}
       className={cn(
         "h-10 rounded-full px-5 text-sm font-semibold",
         className
       )}
     >
-      <LogOut className="h-4 w-4" aria-hidden="true" />
-      {isSigningOut ? "Signing out…" : "Logout"}
+      <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="hidden min-[400px]:inline">
+        {isSigningOut ? "Signing out…" : "Logout"}
+      </span>
     </Button>
   );
 
@@ -300,8 +303,8 @@ export default function DashboardLayout({ children }) {
       {/* Content column */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-border bg-paper/90 backdrop-blur-md">
-          <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-16 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setIsDrawerOpen(true)}
@@ -315,7 +318,7 @@ export default function DashboardLayout({ children }) {
               <Link
                 href="/"
                 aria-label="PixelMart home"
-                className="shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60 lg:hidden"
+                className="shrink-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60 lg:hidden [&>span:last-child]:text-[1.05rem] min-[400px]:[&>span:last-child]:text-[1.35rem]"
               >
                 <Logo />
               </Link>
@@ -331,14 +334,14 @@ export default function DashboardLayout({ children }) {
                 </span>
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               <div className="hidden sm:block">
                 <UserIdentity user={user} compact />
               </div>
               <div className="sm:hidden">
                 <UserAvatar user={user} size="sm" />
               </div>
-              {logoutButton("lg:hidden")}
+              {logoutButton("h-11 min-w-11 justify-center px-3 min-[400px]:px-5 lg:hidden")}
             </div>
           </div>
         </header>
