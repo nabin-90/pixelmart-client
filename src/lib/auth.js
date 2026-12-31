@@ -8,7 +8,7 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 
-import { getMongoClient, getMongoDb } from "@/lib/mongodb";
+import { ensureMongoConnected, getMongoClient, getMongoDb } from "@/lib/mongodb";
 import { getPhoneValidationErrorCode } from "@/lib/phone-validation.mjs";
 
 /**
@@ -35,7 +35,8 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
 const isGoogleConfigured = Boolean(googleClientId && googleClientSecret);
 
-export const auth = betterAuth({
+function buildAuth() {
+  return betterAuth({
   appName: "PixelMart",
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
@@ -225,4 +226,26 @@ export const auth = betterAuth({
     }),
     nextCookies(),
   ],
-});
+  });
+}
+
+// Lazy, client-identity-keyed Better Auth instance. The previous
+// import-time singleton permanently captured whatever client
+// existed at module load — including one whose initial connect
+// had failed (dead topology reused forever on Vercel). Now the
+// instance is built only AFTER ensureMongoConnected() succeeds
+// against a specific client, is reused while that identity is
+// unchanged, and is rebuilt against a fresh client after a
+// recovered connection failure.
+let cachedAuth = null;
+let cachedAuthClient = null;
+
+export async function getAuth() {
+  const client = await ensureMongoConnected();
+  if (cachedAuth && cachedAuthClient === client) {
+    return cachedAuth;
+  }
+  cachedAuth = buildAuth();
+  cachedAuthClient = client;
+  return cachedAuth;
+}

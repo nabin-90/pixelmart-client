@@ -13,6 +13,7 @@ import GoogleButton, {
 } from "@/app/components/auth/GoogleButton";
 import { Button } from "@/app/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { getSafeAuthErrorMessage } from "@/lib/auth-error-message.mjs";
 import {
   getSafeCallbackUrl,
   resolvePostAuthRedirect,
@@ -65,8 +66,9 @@ function LoginForm() {
       });
 
       if (error) {
-        const message =
-          error.message || "Invalid email or password. Please try again.";
+        const message = getSafeAuthErrorMessage(error, {
+          invalidCredentials: true,
+        });
         setFormError(message);
         toast.error(message);
         return;

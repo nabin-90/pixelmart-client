@@ -71,10 +71,13 @@ describe("shared MongoClient lifecycle", () => {
   });
 
   it("no request-level code path closes the shared client", () => {
-    for (const rel of ["../src/lib/mongodb.js", "../src/lib/auth.js"]) {
-      const source = readFileSync(new URL(rel, import.meta.url), "utf8");
-      assert.ok(!source.includes(".close("), `${rel} must not close the shared client`);
-    }
+    const mongoSource = readFileSync(new URL("../src/lib/mongodb.js", import.meta.url), "utf8");
+    // Only the failed-connect cleanup (prod + dev branches in
+    // ensureMongoConnected) may close a client — never a healthy
+    // shared one. See mongodb-connection-recovery tests.
+    assert.equal((mongoSource.match(/client\.close\(true\)/g) || []).length, 2);
+    const authSource = readFileSync(new URL("../src/lib/auth.js", import.meta.url), "utf8");
+    assert.ok(!authSource.includes(".close("), "auth.js must not close the shared client");
   });
 });
 

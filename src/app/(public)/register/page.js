@@ -20,6 +20,7 @@ import GoogleButton, {
 } from "@/app/components/auth/GoogleButton";
 import { Button } from "@/app/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { getSafeAuthErrorMessage } from "@/lib/auth-error-message.mjs";
 import {
   getSafeCallbackUrl,
   resolvePostAuthRedirect,
@@ -149,9 +150,7 @@ function RegisterForm() {
       });
 
       if (error) {
-        const message =
-          error.message ||
-          "Could not create your account. Please try again.";
+        const message = getSafeAuthErrorMessage(error);
         setFormError(message);
         toast.error(message);
         return;
